@@ -1685,6 +1685,19 @@ test('actiepunten op de Mac: pictogram in de agenda, het venster zo hoog als de 
   assert.deepEqual(p.fouten, []);
 });
 
+test('heatmap: een afspraak op Beschikbaar telt niet mee, Voorlopig wel', async ({ browser, url }) => {
+  const p = await nieuwePagina(browser, MAC);
+  await p.goto(url); await wacht(800);
+  const uren = await p.evaluate(() => {
+    const af = (u1, u2, extra) => ({ start: new Date(2026, 10, 24, u1), end: new Date(2026, 10, 24, u2), allDay: false, ...extra });
+    const dag = new Date(2026, 10, 24).getTime();
+    return [busyHoursByDay([af(9, 12, { free: true })])[dag] || 0, busyHoursByDay([af(9, 12, { tentative: true })])[dag] || 0,
+      busyHoursByDay([af(9, 12, { free: true }), af(13, 14, {})])[dag] || 0];
+  });
+  assert.deepEqual(uren, [0, 3, 1]);
+  assert.deepEqual(p.fouten, []);
+});
+
 /* -------------------------------------------------------------- uitvoeren */
 
 const { chromium } = await laadPlaywright();

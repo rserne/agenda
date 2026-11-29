@@ -140,12 +140,14 @@ function instellingenHtml(alsVenster) {
       <section class="instsectie"><h3>Cloudflare</h3><div class="formkaart" id="isync">${syncStatusHtml()}</div></section>
       <section class="instsectie"><h3>Agenda</h3><div class="formkaart" id="iagenda">${instAgendaHtml()}</div></section>
       <section class="instsectie"><h3>Ruimtes</h3><div class="formkaart" id="iruimtes">${instRuimtesHtml()}</div></section>
-      <section class="instsectie"><h3>Alleen op dit toestel</h3>
+      <section class="instsectie"><h3>Contacten</h3>
         <div class="formkaart" id="icontacten">${instContactHtml()}</div>
-        <p class="insttoelichting">Een csv uit NK2Edit of Outlook, of een vCard (.vcf).</p>
-        <div class="formkaart" id="iverjaardagen">${instVerjaardagHtml()}</div>
+        <p class="insttoelichting">Een csv uit NK2Edit of Outlook, of een vCard (.vcf).</p></section>
+      <section class="instsectie"><h3>Verjaardagen</h3><div class="formkaart" id="iverjaardagen">${instVerjaardagHtml()}</div></section>
+      <section class="instsectie"><h3>Google</h3>
         <div class="formkaart" id="igooglekaart">${instGoogleHtml()}</div><p class="insttoelichting" id="igoogleuitslag" aria-live="polite"></p></section>
-      <p class="voetnoot">Versie ${esc(APP_VERSIE)}</p>
+      <p class="voetnoot toestelnoot">Contacten, verjaardagen en de Google-sleutel blijven op dit toestel.</p>
+      <p class="voetnoot instversie">Versie ${esc(APP_VERSIE)}</p>
     </div>`;
 }
 

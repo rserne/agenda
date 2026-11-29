@@ -251,9 +251,9 @@ test('cloudflare: de koppeling staat los van de agenda; met een .ics-bestand gaa
   await p.goto(url); await wacht(800);
   await p.setInputFiles('#icsinvoer', ICS); await wacht(2500);
   await p.locator('#tabbalk [data-tab="instellingen"]').tap(); await wacht(900);
-  assert.deepEqual(await p.locator('#instscherm .instsectie h3').allTextContents(), ['Cloudflare', 'Agenda', 'Ruimtes', 'Alleen op dit toestel']);
+  assert.deepEqual(await p.locator('#instscherm .instsectie h3').allTextContents(), ['Cloudflare', 'Agenda', 'Ruimtes', 'Contacten', 'Verjaardagen', 'Google']);
   assert.match(await p.locator('#isync').innerText(), /Niet gekoppeld/);
-  assert.match(await p.locator('#instscherm .voetnoot').innerText(), /^Versie /);
+  assert.match(await p.locator('#instscherm .instversie').innerText(), /^Versie /);
   await p.locator('#isync [data-actie="koppeling-wijzig"]').tap(); await wacht(800);
   assert.equal(await p.locator('#linkinvoer').inputValue(), '', 'de huidige link staat er niet in');
   await p.fill('#linkinvoer', LINK);
@@ -398,7 +398,7 @@ test('instellingen: de weekkiezer past op een kleine iPhone, en Instellingen scr
   await p.keyboard.press('Escape'); await wacht(500);
   await p.locator('#tabbalk [data-tab="instellingen"]').tap(); await wacht(900);
   await p.evaluate(() => window.scrollTo(0, 1e5)); await wacht(300);
-  const v = await p.locator('#instscherm .voetnoot').boundingBox();
+  const v = await p.locator('#instscherm .instversie').boundingBox();
   const tb = await p.locator('#tabbalk .pil').boundingBox();
   assert.ok(v.y + v.height <= tb.y, `voetnoot eindigt op ${Math.round(v.y + v.height)}, de tabbalk begint op ${Math.round(tb.y)}`);
 });

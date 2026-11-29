@@ -36,7 +36,7 @@ Wat de app nodig heeft, geef je op onder **Instellingen**: het tandwiel links on
 - **Cloudflare:** de koppeling met je Cloudflare Worker (de link met de sleutel erin). Daarmee haalt de app je Outlook-agenda op en houdt hij je notities en ruimtes gelijk op al je toestellen. Je ziet wanneer er voor het laatst is gesynchroniseerd, met **Nu synchroniseren** (haalt ook de agenda opnieuw op), **Koppeling wijzigen** en **Koppeling verwijderen**. De link zelf staat nergens leesbaar; hij blijft op het toestel (localStorage). Een eerder opgegeven agenda-link neemt de app vanzelf over.
 - **Agenda:** waar de afspraken vandaan komen.
 - **Ruimtes:** je vergaderruimtes.
-- **Alleen op dit toestel:** je contacten, je verjaardagen en de Google-sleutel.
+- **Contacten**, **Verjaardagen** en **Google:** je contacten, je verjaardagen en de Google-sleutel. Die blijven op het toestel; dat staat in één regel onderaan, boven het versienummer.
 
 Onder **Agenda** kies je de bron:
 

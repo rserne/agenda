@@ -142,6 +142,12 @@ function koppel() {
     openContacten(f).then((n) => { if (n) { render(); renderZijbalk(); toonStatus(n === 1 ? '1 contact ingeladen.' : `${n} contacten ingeladen.`, { soort: 'klaar', duur: 2500 }); } })
       .catch(() => alert('In dit bestand vindt de app geen contacten. Kies een csv uit NK2Edit of Outlook, of een vCard (.vcf).'));
   });
+  $('#verjaardaginvoer').addEventListener('change', (ev) => {
+    const f = ev.target.files[0];
+    ev.target.value = '';
+    openVerjaardagen(f).then((n) => { if (n) { behoudDag(render); toonStatus(n === 1 ? '1 verjaardag ingeladen.' : `${n} verjaardagen ingeladen.`, { soort: 'klaar', duur: 2500 }); } })
+      .catch(() => alert('In dit bestand vindt de app geen verjaardagen. Kies een vCard (.vcf) uit Contacten.'));
+  });
   $('#datumregel').addEventListener('click', () => verschuif(0));
   // iPad: de zijbalk in- en uitklappen; de keuze blijft bewaard, per tab (zie zetZijbalk)
   zetZijbalk();
@@ -252,6 +258,7 @@ function koppel() {
     vv.addEventListener('scroll', meet);
   }
   laadContacten().then(() => { if (CONTACTEN_INFO && isDesktop()) renderZijbalk(); });
+  laadVerjaardagen().then(() => { if (VERJAARDAGEN_INFO && ST.tab !== 'notities') behoudDag(render); });
   laadNotities().then(() => {
     if (ST.tab === 'notities') render();
     else if (levendeNotities().some((n) => openPunten(n).some((p) => p.deadline))) behoudDag(render); // actiepunten in de agenda

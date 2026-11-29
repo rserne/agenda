@@ -371,6 +371,14 @@ main.kolom.trekt { transition: none; }
 .vbpunten .agtekst { font-size: 15px; line-height: 20px; font-weight: 400; display: block; white-space: nowrap; text-overflow: ellipsis; }
 .vbpunten .agvink { width: 20px; height: 20px; }
 button.vbpunten:active { background: var(--fill); }
+/* Verjaardagen: wie er jarig is, als rustige regel met een cadeautje boven de actiepunten. Zonder box: er valt niets te tikken.
+   Het cadeautje staat op één lijn met het pictogram van de actiepunten eronder */
+.verjaardag { display: flex; align-items: flex-start; gap: 8px; margin: 2px 0 8px; padding: 0 14px; color: var(--label); font-size: 15px; line-height: 20px; }
+.jicoon { flex-shrink: 0; display: grid; place-items: center; width: 20px; height: 20px; color: var(--secondary); }
+.jicoon .icoon { width: 100%; height: 100%; }
+.jwie { min-width: 0; }
+.jleeftijd { color: var(--secondary); font-variant-numeric: tabular-nums; }
+.vbinhoud > .verjaardag { margin: 0; padding: 2px 0; }
 /* Vooruitblik: daar is elke afspraak een tegel, en een box om de actiepunten zou er een lijken (in het donker bijna precies
    een interne afspraak). Daarom losse regels, op elk scherm. In de week wel een box: daar staan de afspraken per dag in een kaart */
 .vbinhoud > .vbpunten { width: auto; max-width: 100%; align-self: flex-start; margin-bottom: 0; padding: 2px 0; border-radius: 0; background: none; transition: opacity 0.15s; }
@@ -1258,6 +1266,10 @@ body.notitietab .titelknop, body.insttab .titelknop { cursor: default; }
   body.desktop .vbinhoud > .vbpunten .agmeer { padding-left: 24px; font-size: 12px; }
   @media (hover: hover) { body.desktop .vbinhoud > .vbpunten:hover { background: var(--fill); } }
   .dagkolom .vbpunten { margin-bottom: 8px; padding: 8px 10px; border-radius: 10px; }
+  .dagkolom .verjaardag, body.desktop .vbinhoud > .verjaardag { gap: 7px; font-size: 13px; line-height: 17px; }
+  .dagkolom .verjaardag { margin: 0 0 8px; padding: 0 10px; }
+  body.desktop .vbinhoud > .verjaardag { padding: 0 9px; } /* op één lijn met de tekst in de tegels */
+  .dagkolom .verjaardag .jicoon, body.desktop .vbinhoud > .verjaardag .jicoon { width: 17px; height: 17px; }
   .dagkolom .vbpunten .agpunten { gap: 4px; }
   .dagkolom .vbpunten .agpunt { gap: 6px; }
   .dagkolom .vbpunten .agtekst { font-size: 13px; line-height: 17px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } /* smalle kolom: twee regels */
@@ -1477,6 +1489,9 @@ body.notitietab .titelknop, body.insttab .titelknop { cursor: default; }
   .krij .ktijd { font-size: 13px; }
   .krij .rijtitel { font-size: 13.5px; line-height: 18px; }
   .dagkolom .vbpunten { padding: 9px 11px; }
+  .dagkolom .verjaardag, body.desktop .vbinhoud > .verjaardag { font-size: 14px; line-height: 18px; }
+  .dagkolom .verjaardag { padding: 0 11px; }
+  .dagkolom .verjaardag .jicoon, body.desktop .vbinhoud > .verjaardag .jicoon { width: 18px; height: 18px; }
   .dagkolom .vbpunten .agtekst { font-size: 14px; line-height: 18px; }
   .dagkolom .vbpunten .agvink { width: 18px; height: 18px; }
   .dagkolom .vbpunten .aglaat { font-size: 12px; }

@@ -36,7 +36,7 @@ Wat de app nodig heeft, geef je op onder **Instellingen**: het tandwiel links on
 - **Cloudflare:** de koppeling met je Cloudflare Worker (de link met de sleutel erin). Daarmee haalt de app je Outlook-agenda op en houdt hij je notities en ruimtes gelijk op al je toestellen. Je ziet wanneer er voor het laatst is gesynchroniseerd, met **Nu synchroniseren** (haalt ook de agenda opnieuw op), **Koppeling wijzigen** en **Koppeling verwijderen**. De link zelf staat nergens leesbaar; hij blijft op het toestel (localStorage). Een eerder opgegeven agenda-link neemt de app vanzelf over.
 - **Agenda:** waar de afspraken vandaan komen.
 - **Ruimtes:** je vergaderruimtes.
-- **Alleen op dit toestel:** je contacten en de Google-sleutel.
+- **Alleen op dit toestel:** je contacten, je verjaardagen en de Google-sleutel.
 
 Onder **Agenda** kies je de bron:
 
@@ -78,6 +78,14 @@ De app leest drie soorten bestanden:
 - **Een vCard** (.vcf), bijvoorbeeld uit Contacten op de iPhone of de Mac.
 
 De lijst blijft alleen op het toestel, in IndexedDB, net als je agenda. Laad hem op elk toestel apart in. Zet nooit een echt contactenbestand in de repository: `test/contacten.csv` bevat alleen verzonnen namen.
+
+## Verjaardagen
+
+Onder **Instellingen**, **Verjaardagen** laad je een vCard (.vcf) in, bijvoorbeeld een export uit Contacten op de iPhone. De app bewaart alleen de contacten met een verjaardag, en daarvan alleen de naam en de datum; de rest van het bestand bewaart hij niet. Het is een eigen blok, los van Contacten: een export met alleen namen en verjaardagen zou je lijst voor deelnemers anders vervangen.
+
+In Week en Vooruitblik staat bij Opvallend en Alles boven de actiepunten een regel met een cadeautje (zoals in Agenda op de iPhone): 'Anna Jansen (21), Bram de Vries'. Bij Vrij niet. De leeftijd staat er alleen als het geboortejaar bekend is; iOS zet bij een verjaardag zonder jaar 1604 neer (`X-APPLE-OMIT-YEAR`). Wie op 29 februari jarig is, staat in een gewoon jaar op 28 februari. De regel heeft geen box: er valt niets te tikken. Op de Mac maakt een verjaardag een weekenddag tot een gewone, brede kolom.
+
+De verjaardagen blijven alleen op het toestel (IndexedDB) en gaan niet mee met de synchronisatie: laad het bestand op elk toestel apart in. Zet nooit een echt bestand in de repository: `test/verjaardagen.vcf` bevat alleen verzonnen namen.
 
 ## Notities
 

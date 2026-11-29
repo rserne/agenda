@@ -101,6 +101,15 @@ function instContactHtml() {
     + (c ? instKnopHtml('contacten-wis', I.wissen, 'Contacten verwijderen', false, true) : '');
 }
 
+function instVerjaardagHtml() {
+  const v = VERJAARDAGEN_INFO;
+  const d = v && new Date(v.datum);
+  return (v ? instStatusHtml(I.cadeau, v.aantal === 1 ? '1 verjaardag' : `${v.aantal} verjaardagen`, `Ingeladen op ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`)
+    : instStatusHtml(I.cadeau, 'Geen verjaardagen', 'Uit een vCard (.vcf) van Contacten'))
+    + instKnopHtml('verjaardagen-inladen', I.inladen, v ? 'Ander bestand inladen' : 'Verjaardagen inladen')
+    + (v ? instKnopHtml('verjaardagen-wis', I.wissen, 'Verjaardagen verwijderen', false, true) : '');
+}
+
 // Ruimtes: per ruimte een naam en een e-mailadres, met een knop om hem te verwijderen
 function instRuimtesHtml() {
   const rij = (r, i) => `<div class="frij ruimterij" data-i="${i}">
@@ -134,6 +143,7 @@ function instellingenHtml(alsVenster) {
       <section class="instsectie"><h3>Alleen op dit toestel</h3>
         <div class="formkaart" id="icontacten">${instContactHtml()}</div>
         <p class="insttoelichting">Een csv uit NK2Edit of Outlook, of een vCard (.vcf).</p>
+        <div class="formkaart" id="iverjaardagen">${instVerjaardagHtml()}</div>
         <div class="formkaart" id="igooglekaart">${instGoogleHtml()}</div><p class="insttoelichting" id="igoogleuitslag" aria-live="polite"></p></section>
       <p class="voetnoot">Versie ${esc(APP_VERSIE)}</p>
     </div>`;
@@ -154,6 +164,7 @@ function openInstellingen({ doel = null } = {}) {
   const tekenAgenda = () => { const a = $('#iagenda', el); if (a) a.innerHTML = instAgendaHtml(); };
   el.tekenAgenda = tekenAgenda; // als tab: ook van buitenaf bij te werken
   const tekenContacten = () => { const a = $('#icontacten', el); if (a) a.innerHTML = instContactHtml(); };
+  const tekenVerjaardagen = () => { const a = $('#iverjaardagen', el); if (a) a.innerHTML = instVerjaardagHtml(); };
   const tekenRuimtes = (focusRij = -1) => {
     $('#iruimtes', el).innerHTML = instRuimtesHtml();
     if (focusRij >= 0) { const i = el.querySelector(`.ruimterij[data-i="${focusRij}"] .rnaam`); if (i) i.focus(); }
@@ -171,6 +182,7 @@ function openInstellingen({ doel = null } = {}) {
     // Een bestandsvenster moet direct bij de tik openen (iOS), dus vóór het sluiten van het paneel
     'ics-openen': () => { $('#icsinvoer').click(); p.sluit(); },
     'contacten-inladen': () => { $('#contactinvoer').click(); p.sluit(); },
+    'verjaardagen-inladen': () => { $('#verjaardaginvoer').click(); p.sluit(); },
     'ics-kies': () => { p.sluit(); setTimeout(openBronPaneel, 250); },
     'ruimte-erbij': () => { const l = leesRuimtes(); l.push({ naam: '', email: '' }); zetRuimteLijst(l); tekenRuimtes(l.length - 1); },
     'ruimte-weg': (k) => { const l = leesRuimtes(); l.splice(Number(k.closest('.ruimterij').dataset.i), 1); zetRuimteLijst(l); tekenRuimtes(); },
@@ -192,6 +204,10 @@ function openInstellingen({ doel = null } = {}) {
     'contacten-wis': async () => {
       if (!confirm('Contacten van dit toestel verwijderen? Je bestand zelf blijft bestaan.')) return;
       await vergeetContacten(); tekenContacten(); render(); renderZijbalk();
+    },
+    'verjaardagen-wis': async () => {
+      if (!confirm('Verjaardagen van dit toestel verwijderen? Je bestand zelf blijft bestaan.')) return;
+      await vergeetVerjaardagen(); tekenVerjaardagen(); behoudDag(render);
     },
     'google-wijzig': () => { uitslag(''); tekenGoogle(true); },
     'google-annuleer': () => { uitslag(''); tekenGoogle(); },

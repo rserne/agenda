@@ -85,7 +85,7 @@ function weekKolommenHtml(events) {
   for (let i = 0; i < 7; i++) {
     const d = addDays(start, i);
     const lijst = eventsForDay(events, d);
-    const punten = ST.filter !== 'free' ? puntenBlokHtml(d) : ''; // actiepunten bij Opvallend en Alles, als balk boven de kaart
+    const punten = ST.filter !== 'free' ? verjaardagHtml(d) + puntenBlokHtml(d) : ''; // wie er jarig is en de actiepunten, bij Opvallend en Alles, boven de kaart
     // Een leeg weekend krijgt een smalle kolom: de werkdagen hebben de ruimte harder nodig
     const smal = i >= 5 && !lijst.length && !punten; // ook een feestdag: de naam past op twee regels in de kop
     breedtes.push(smal ? 'minmax(64px, 0.35fr)' : 'minmax(0, 1fr)');
@@ -119,7 +119,7 @@ function weekHtml(events) {
   let eerste = true;
   // Lege weekenddagen: samen onder één kop ('21–22 Weekend'), met 'Geen afspraken' eronder, net als een lege werkdag
   const metPunten = ST.filter !== 'free'; // actiepunten bij Opvallend en Alles, niet bij Vrij
-  const punten = (d) => (metPunten ? puntenBlokHtml(d) : ''); // als balk boven de dag, zoals in Vooruitblik
+  const punten = (d) => (metPunten ? verjaardagHtml(d) + puntenBlokHtml(d) : ''); // wie er jarig is en de actiepunten, boven de dag
   const leegWeekend = [5, 6].filter((i) => !eventsForDay(events, addDays(start, i)).length && !punten(addDays(start, i)) && !feestdag(addDays(start, i)));
   const weekendBlok = (dagen) => {
     const [a, b] = dagen.map((i) => addDays(start, i));
@@ -210,7 +210,7 @@ function vooruitblikHtml(events) {
     const vrij = ST.filter === 'free' && werkdag && d >= t ? freeSlots(lijst, d) : [];
     const items = [...tegels.map((e) => ({ t: e.start.getTime(), e })), ...vrij.map((f) => ({ t: f.start.getTime(), f }))].sort((a, b) => a.t - b.t);
     const ov = overlapVan(lijst);
-    const punten = ST.filter !== 'free' ? puntenBlokHtml(d) : ''; // de actiepunten als balk boven de afspraken
+    const punten = ST.filter !== 'free' ? verjaardagHtml(d) + puntenBlokHtml(d) : ''; // wie er jarig is en de actiepunten, boven de afspraken
     html += `<section class="vbdag${feestdag(d) ? ' metfeest' : ''}">${feestdag(d) ? `<div class="vbfeest">${feestdag(d).naam}</div>` : ''}
       <div class="vbdatum${isVandaag ? ' vandaag' : ''}${feestKlasse(d, isVandaag)}"><span class="dow">${DAYS_SHORT[d.getDay()].toUpperCase()}</span><span class="nr">${d.getDate()}</span>${i === 0 || d.getDate() === 1 ? `<span class="mnd">${MONTHS_SHORT[d.getMonth()]}</span>` : ''}</div>
       <div class="vbinhoud">

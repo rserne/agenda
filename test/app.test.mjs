@@ -1698,6 +1698,50 @@ test('heatmap: een afspraak op Beschikbaar telt niet mee, Voorlopig wel', async 
   assert.deepEqual(p.fouten, []);
 });
 
+test('verjaardagen: een vCard lezen, met en zonder jaar, en 29 februari', async ({ browser, url }) => {
+  const p = await nieuwePagina(browser, TELEFOON);
+  await p.goto(url); await wacht(800);
+  const tekst = fs.readFileSync(path.join(MAP, 'test', 'verjaardagen.vcf'), 'utf8');
+  const r = await p.evaluate((t) => {
+    const lijst = leesVerjaardagen(t);
+    zetVerjaardagen(lijst);
+    const namen = (d) => jarigOp(d).map((v) => `${v.naam}${v.leeftijd !== null ? ` ${v.leeftijd}` : ''}`);
+    return { sleutels: [...new Set(lijst.flatMap((v) => Object.keys(v)))].sort(), aantal: lijst.length, zes: namen(new Date(2026, 10, 6)), acht: namen(new Date(2026, 10, 8)),
+      feb27: namen(new Date(2027, 1, 28)), feb28: namen(new Date(2028, 1, 28)), feb29: namen(new Date(2028, 1, 29)) };
+  }, tekst);
+  assert.equal(r.aantal, 5, 'alleen contacten met een verjaardag');
+  assert.deepEqual(r.sleutels, ['dag', 'jaar', 'maand', 'naam'], 'alleen de naam en de datum');
+  assert.deepEqual(r.zes, ['Fenna Fictief 36', 'Jaap Verzonnen'], 'zonder jaar (iOS: 1604) geen leeftijd');
+  assert.deepEqual(r.acht, ['Bo Bedacht'], 'vCard 4 zonder jaar');
+  assert.deepEqual(r.feb27, ['Sam Schrikkel 27'], 'in een gewoon jaar op 28 februari');
+  assert.deepEqual([r.feb28, r.feb29], [[], ['Sam Schrikkel 28']], 'in een schrikkeljaar op 29 februari');
+  assert.deepEqual(p.fouten, []);
+});
+
+test('verjaardagen: inladen in Instellingen, een regel in Week en Vooruitblik, niet bij Vrij', async ({ browser, url }) => {
+  const bestand = path.join(MAP, 'test', 'verjaardagen.vcf');
+  for (const [naam, dev] of [['telefoon', TELEFOON], ['Mac', MAC]]) {
+    const p = await nieuwePagina(browser, dev);
+    await p.goto(url); await wacht(900);
+    await p.locator('#verjaardaginvoer').setInputFiles(bestand); await wacht(700);
+    const sel = naam === 'telefoon' ? '#inhoud h2.dagkop.vandaag + .verjaardag' : '#inhoud .dagkolom.vandaag .verjaardag';
+    assert.equal((await p.locator(sel).innerText()).trim(), 'Kim Proef (14)', `${naam}: vandaag in de week`);
+    assert.ok(await p.locator(`${sel} .jicoon svg`).count(), 'met een cadeautje');
+    await p.evaluate(() => kiesTab('forecast')); await wacht(600);
+    const vb = await p.locator('#inhoud .vbinhoud > .verjaardag').allInnerTexts();
+    assert.ok(vb.includes('Fenna Fictief (36), Jaap Verzonnen'), `${naam}: in de Vooruitblik (${JSON.stringify(vb)})`);
+    await p.evaluate(() => { ST.filter = 'free'; render(); }); await wacht(400);
+    assert.equal(await p.locator('#inhoud .verjaardag').count(), 0, 'niet bij Vrij');
+    // Bewaard op het toestel: na opnieuw laden staan ze er nog, en Instellingen telt ze
+    await p.reload(); await wacht(1200);
+    assert.ok(await p.evaluate(() => VERJAARDAGEN_INFO && VERJAARDAGEN_INFO.aantal), 'bewaard');
+    await p.evaluate(() => openInstellingen()); await wacht(700);
+    assert.match(await p.locator('#iverjaardagen').innerText(), /5 verjaardagen/);
+    assert.deepEqual(p.fouten, []);
+    await p.close();
+  }
+});
+
 /* -------------------------------------------------------------- uitvoeren */
 
 const { chromium } = await laadPlaywright();

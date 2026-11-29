@@ -1727,9 +1727,10 @@ test('verjaardagen: inladen in Instellingen, een regel in Week en Vooruitblik, n
     const sel = naam === 'telefoon' ? '#inhoud h2.dagkop.vandaag + .verjaardag' : '#inhoud .dagkolom.vandaag .verjaardag';
     assert.equal((await p.locator(sel).innerText()).trim(), 'Kim Proef (14)', `${naam}: vandaag in de week`);
     assert.ok(await p.locator(`${sel} .jicoon svg`).count(), 'met een cadeautje');
-    const kleur = await p.locator(sel).evaluate((e) => [getComputedStyle(e.querySelector('.jicoon')).color, getComputedStyle(e.querySelector('.jnaam')).color, getComputedStyle(e.querySelector('.jleeftijd')).color]);
+    const kleur = await p.locator(sel).evaluate((e) => [getComputedStyle(e.querySelector('.jicoon')).color, getComputedStyle(e.querySelector('.jnaam')).color, getComputedStyle(e.querySelector('.jleeftijd')).color, getComputedStyle(e.querySelector('.jnaam')).fontWeight]);
     assert.deepEqual(kleur.slice(0, 2), ['rgb(168, 50, 127)', 'rgb(168, 50, 127)'], 'cadeautje en naam roze');
     assert.notEqual(kleur[2], kleur[1], 'de leeftijd niet roze');
+    assert.equal(kleur[3], '500', 'de naam iets zwaarder');
     await p.evaluate(() => kiesTab('forecast')); await wacht(600);
     const vb = await p.locator('#inhoud .vbinhoud > .verjaardag').allInnerTexts();
     assert.ok(vb.includes('Fenna Fictief (36), Jaap Verzonnen'), `${naam}: in de Vooruitblik (${JSON.stringify(vb)})`);

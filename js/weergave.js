@@ -277,7 +277,7 @@ function render() {
   if (ST.tab === 'instellingen') {
     // Staat Instellingen al in beeld, dan alleen de agendaregel bijwerken: zo raak je niets kwijt terwijl je typt
     const scherm = $('#instscherm');
-    if (scherm && scherm.tekenAgenda) scherm.tekenAgenda();
+    if (scherm && scherm.tekenAgenda) { scherm.tekenAgenda(); if (scherm.tekenBestanden) scherm.tekenBestanden(); }
     else { main.innerHTML = '<div class="instellingen instscherm" id="instscherm"></div>'; openInstellingen({ doel: $('#instscherm') }); }
     ST.naarVandaag = false;
     return;

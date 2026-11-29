@@ -104,8 +104,8 @@ function instContactHtml() {
 function instVerjaardagHtml() {
   const v = VERJAARDAGEN_INFO;
   const d = v && new Date(v.datum);
-  return (v ? instStatusHtml(I.cadeau, v.aantal === 1 ? '1 verjaardag' : `${v.aantal} verjaardagen`, `Ingeladen op ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`)
-    : instStatusHtml(I.cadeau, 'Geen verjaardagen', 'Uit een vCard (.vcf) van Contacten'))
+  return (v ? instStatusHtml(I.cadeauVol, v.aantal === 1 ? '1 verjaardag' : `${v.aantal} verjaardagen`, `Ingeladen op ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`)
+    : instStatusHtml(I.cadeauVol, 'Geen verjaardagen', 'Uit een vCard (.vcf) van Contacten'))
     + instKnopHtml('verjaardagen-inladen', I.inladen, v ? 'Ander bestand inladen' : 'Verjaardagen inladen')
     + (v ? instKnopHtml('verjaardagen-wis', I.wissen, 'Verjaardagen verwijderen', false, true) : '');
 }
@@ -165,6 +165,8 @@ function openInstellingen({ doel = null } = {}) {
   el.tekenAgenda = tekenAgenda; // als tab: ook van buitenaf bij te werken
   const tekenContacten = () => { const a = $('#icontacten', el); if (a) a.innerHTML = instContactHtml(); };
   const tekenVerjaardagen = () => { const a = $('#iverjaardagen', el); if (a) a.innerHTML = instVerjaardagHtml(); };
+  // Als tab: na het inladen van een bestand (buiten dit scherm om) de blokken bijwerken die daardoor veranderen
+  el.tekenBestanden = () => { tekenContacten(); tekenVerjaardagen(); };
   const tekenRuimtes = (focusRij = -1) => {
     $('#iruimtes', el).innerHTML = instRuimtesHtml();
     if (focusRij >= 0) { const i = el.querySelector(`.ruimterij[data-i="${focusRij}"] .rnaam`); if (i) i.focus(); }

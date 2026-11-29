@@ -3,7 +3,7 @@
 // Geen bouwstap: de bestanden draaien zoals ze zijn op GitHub Pages.
 // Hoog APP_VERSIE hier en VERSION in sw.js samen op bij elke uitgave.
 'use strict';
-const APP_VERSIE = '2026-11-29-1';
+const APP_VERSIE = '2026-11-29-2';
 
 /* ------------------------------------------------------------------ */
 /*  Instellingen                                                       */
@@ -137,6 +137,7 @@ const I = {
   vink: lijn('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 2.6),
   actiepunt: lijn('<circle cx="12" cy="12" r="8.5"/><path d="M8.2 12.3l2.6 2.6 5-5.6"/>', 1.9),
   cadeau: lijn('<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v7.2a1.3 1.3 0 0 0 1.3 1.3h11.4a1.3 1.3 0 0 0 1.3-1.3V12"/><path d="M12 8v12.5"/><path d="M12 8C10.8 5 7.4 3.9 7.4 6.1 7.4 7.6 9.8 8 12 8zM12 8c1.2-3 4.6-4.1 4.6-1.9C16.6 7.6 14.2 8 12 8z"/>', 1.9), // verjaardagen, zoals in Agenda op de iPhone
+  cadeauVol: vol('<rect x="3.5" y="8" width="7.6" height="4" rx="1"/><rect x="12.9" y="8" width="7.6" height="4" rx="1"/><rect x="5" y="13.3" width="6.1" height="7.2" rx="1.2"/><rect x="12.9" y="13.3" width="6.1" height="7.2" rx="1.2"/><path d="M11.2 7.6C10 4.8 6.6 3.6 6.6 6c0 1.4 2.3 1.6 4.6 1.6zM12.8 7.6c1.2-2.8 4.6-4 4.6-1.6 0 1.4-2.3 1.6-4.6 1.6z"/>'), // in Instellingen, naast de gevulde persoon en speld
   instellingen: lijn('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>', 1.8),
   kopieer: lijn('<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6A2.5 2.5 0 0 0 13 3.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/>', 2),
   notitie: lijn('<rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/>', 1.9),

@@ -1742,6 +1742,17 @@ test('verjaardagen: inladen in Instellingen, een regel in Week en Vooruitblik, n
   }
 });
 
+test('verjaardagen: inladen vanuit Instellingen als tab werkt het blok meteen bij; ruimte tussen de kaarten', async ({ browser, url }) => {
+  const p = await nieuwePagina(browser, TELEFOON);
+  await p.goto(url); await wacht(900);
+  await p.evaluate(() => kiesTab('instellingen')); await wacht(600);
+  await p.locator('#verjaardaginvoer').setInputFiles(path.join(MAP, 'test', 'verjaardagen.vcf')); await wacht(700);
+  assert.match(await p.locator('#instscherm #iverjaardagen').innerText(), /5 verjaardagen/);
+  const gat = await p.evaluate(() => document.querySelector('#igooglekaart').getBoundingClientRect().top - document.querySelector('#iverjaardagen').getBoundingClientRect().bottom);
+  assert.ok(gat >= 12, `ruimte tussen Verjaardagen en de Google-sleutel: ${gat}px`);
+  assert.deepEqual(p.fouten, []);
+});
+
 /* -------------------------------------------------------------- uitvoeren */
 
 const { chromium } = await laadPlaywright();

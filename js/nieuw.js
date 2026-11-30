@@ -191,7 +191,8 @@ async function nieuwBeginstand({ dag, blok, start, duur }) {
   const v = { titel: '', locatie: '', deelnemers: '', notitie: '', ruimte: null, duur: 60, start: null, eigen: false, dag: null, blok };
   if (blok) {
     v.dag = startOfDay(new Date(blok.start));
-    v.max = Math.floor((blok.end - blok.start) / 9e5) * 15; // duur hoogstens het hele blok, in kwartieren
+    v.blokMax = Math.floor((blok.end - blok.start) / 9e5) * 15; // duur hoogstens het hele blok, in kwartieren
+    v.max = v.blokMax;
     v.duur = Math.min(duur || 60, v.max);
     if (start != null) v.start = start; // gekozen in Tijden uit een mail
   } else if (dag) {
@@ -252,10 +253,11 @@ function nieuwSamenHtml(v, lijst) {
   return `<div class="">${esc(`${nieuwDagTekst(v.dag)}, ${hhmm(new Date(a))} – ${hhmm(new Date(b))}`)}</div>${ov}${ruimte}`;
 }
 
-// Wat de balk toont: de werkdag, of het aangeklikte vrije blok (met een uur ervoor en erna). In minuten vanaf middernacht.
+// Wat de balk toont: de werkdag, of het aangeklikte vrije blok (met een uur ervoor en erna). Kies je in een blok Andere tijd,
+// dan de werkdag: die tijd kan buiten het blok liggen. In minuten vanaf middernacht.
 function nieuwVenster(v) {
   const d0 = startOfDay(v.dag).getTime();
-  return v.blok ? { dag: v.dag, van: (+v.blok.start - d0) / 6e4, tot: (+v.blok.end - d0) / 6e4, marge: 60 } : { dag: v.dag, van: WORK_START * 60, tot: WORK_END * 60, marge: 0 };
+  return v.blok && !v.eigen ? { dag: v.dag, van: (+v.blok.start - d0) / 6e4, tot: (+v.blok.end - d0) / 6e4, marge: 60 } : { dag: v.dag, van: WORK_START * 60, tot: WORK_END * 60, marge: 0 };
 }
 
 // De afspraken uit de balk als lijst, vet als ze botsen met de gekozen tijd of er direct op aansluiten
@@ -277,12 +279,11 @@ function nieuwKiesStart(v, tijden) {
   if (!v.eigen && !tijden.includes(v.start)) v.start = tijden.length ? tijden[0] : null;
 }
 
-// De begintijden in één rij. Binnen een vrij blok alleen die tijden; anders met Andere tijd achteraan, en als er op deze
-// dag niets past een verwijzing naar de volgende dag met ruimte.
+// De begintijden in één rij, met Andere tijd achteraan (ook binnen een vrij blok). Past er buiten een blok op deze dag
+// niets, dan een verwijzing naar de volgende dag met ruimte.
 function nieuwTijdenHtml(v, tijden, volgende) {
   const chip = (t) => `<button class="chip num${!v.eigen && t === v.start ? ' aan' : ''}" data-start="${t}">${hhmm(new Date(t))}</button>`;
-  if (v.blok) return `<div class="chips">${tijden.map(chip).join('')}</div>`;
-  const geen = tijden.length ? '' : `<div class="ngeen">Geen vrij blok van ${duurKort(v.duur)} tussen ${WORK_START}:00 en ${WORK_END}:00.${volgende ? ` <button class="link" data-naar="${volgende.getTime()}">Naar ${DAYS_LONG[volgende.getDay()]} ${volgende.getDate()} ${MONTHS_LONG[volgende.getMonth()]}</button>` : ''}</div>`;
+  const geen = v.blok || tijden.length ? '' : `<div class="ngeen">Geen vrij blok van ${duurKort(v.duur)} tussen ${WORK_START}:00 en ${WORK_END}:00.${volgende ? ` <button class="link" data-naar="${volgende.getTime()}">Naar ${DAYS_LONG[volgende.getDay()]} ${volgende.getDate()} ${MONTHS_LONG[volgende.getMonth()]}</button>` : ''}</div>`;
   const eigenWaarde = v.eigen && v.start != null ? hhmm(new Date(v.start)) : '';
   return `${geen}<div class="chips${tijden.length ? '' : ' na'}">${tijden.map(chip).join('')}<button class="chip${v.eigen ? ' aan' : ''}" data-actie="eigen">Andere tijd</button>${v.eigen ? `<input class="eigeninvoer" type="time" step="900" id="neigen" value="${eigenWaarde}" aria-label="Begintijd">` : ''}</div>`;
 }
@@ -345,6 +346,8 @@ async function openNieuw({ dag = null, blok = null, start = null, duur = null, l
   const ingevuld = () => v.titel.trim() !== '' || v.deelnemers.trim() !== '' || v.notitie.trim() !== '' || v.locatie.trim() !== locatie.trim();
   let lijstOpen = false; // de afspraken onder de balk in beeld
   const tekenDuur = () => tekenDuurRij(el, 'nduur', v.duur, v.max);
+  // In een vrij blok is de duur hoogstens het blok; met een eigen tijd geldt dat niet
+  const zetMax = () => { if (!blok) return; v.max = v.eigen ? 8 * 60 : v.blokMax; v.duur = Math.min(v.duur, v.max); tekenDuur(); };
   const tekenSamen = () => {
     const ok = v.start != null;
     const link = $('#noutlook', el);
@@ -356,7 +359,7 @@ async function openNieuw({ dag = null, blok = null, start = null, duur = null, l
   // De balk met de dag; een tik erop toont daaronder de afspraken uit de balk
   const tekenLijn = () => {
     const balk = $('#ntijdlijn', el), lijstEl = $('#nafspraken', el);
-    balk.innerHTML = tijdlijn(lijst, nieuwVenster(v), v.start != null ? [v.start] : [], v.duur * 6e4, blok ? {} : { marge: 0, stap: 2 });
+    balk.innerHTML = tijdlijn(lijst, nieuwVenster(v), v.start != null ? [v.start] : [], v.duur * 6e4, blok && !v.eigen ? {} : { marge: 0, stap: 2 });
     balk.setAttribute('aria-expanded', String(lijstOpen));
     lijstEl.hidden = !lijstOpen;
     if (lijstOpen) lijstEl.innerHTML = nieuwAfsprakenHtml(v, lijst);
@@ -416,8 +419,8 @@ async function openNieuw({ dag = null, blok = null, start = null, duur = null, l
   const bijTik = [
     ['[data-actie="sluit"]', () => p.sluit()],
     ['[data-stap]', (k) => { v.duur = Math.min(v.max, Math.max(15, v.duur + Number(k.dataset.stap))); tekenDuur(); tekenTijden(); }],
-    ['[data-start]', (k) => { v.start = Number(k.dataset.start); v.eigen = false; tekenTijden(); }],
-    ['[data-actie="eigen"]', () => { v.eigen = !v.eigen; if (!v.eigen) v.start = null; tekenTijden().then(() => { const i = $('#neigen', el); if (i) i.focus(); }); }],
+    ['[data-start]', (k) => { v.start = Number(k.dataset.start); v.eigen = false; zetMax(); tekenTijden(); }],
+    ['[data-actie="eigen"]', () => { v.eigen = !v.eigen; if (!v.eigen) v.start = null; zetMax(); tekenTijden().then(() => { const i = $('#neigen', el); if (i) i.focus(); }); }],
     ['[data-dag]', (k) => zetDag(addDays(v.dag, Number(k.dataset.dag)))],
     ['[data-naar]', (k) => zetDag(new Date(Number(k.dataset.naar)))],
     ['.datumlabel', (k, ev) => { const i = $('#ndatuminvoer', el); if (i.showPicker) { ev.preventDefault(); try { i.showPicker(); } catch (e) { /* niet overal toegestaan */ } } }],

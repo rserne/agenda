@@ -1757,6 +1757,21 @@ test('verjaardagen: inladen vanuit Instellingen als tab werkt het blok meteen bi
   assert.deepEqual(p.fouten, []);
 });
 
+test('nieuwe afspraak vanuit een vrij blok: ook Andere tijd, net als bij een losse afspraak', async ({ browser, url }) => {
+  const p = await nieuwePagina(browser, TELEFOON);
+  await p.goto(url); await wacht(900);
+  await p.evaluate(() => { ST.filter = 'free'; render(); }); await wacht(400);
+  await p.locator('#inhoud [data-vrij]').first().tap(); await wacht(800);
+  const paneel = p.locator('.paneel.nieuw.open');
+  assert.ok(await paneel.locator('.fsub', { hasText: /^Vrij / }).count(), 'geopend vanuit een vrij blok');
+  const chips = await paneel.locator('#ntijden .chip').allInnerTexts();
+  assert.equal(chips[chips.length - 1], 'Andere tijd', `Andere tijd achteraan (${chips.join(', ')})`);
+  await paneel.locator('[data-actie="eigen"]').tap(); await wacht(300);
+  await paneel.locator('#neigen').fill('07:30'); await wacht(300);
+  assert.match(await paneel.locator('#nsamen').innerText(), /07:30/, 'de eigen tijd staat in de samenvatting');
+  assert.deepEqual(p.fouten, []);
+});
+
 /* -------------------------------------------------------------- uitvoeren */
 
 const { chromium } = await laadPlaywright();

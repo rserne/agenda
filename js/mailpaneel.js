@@ -138,23 +138,22 @@ function mailVak(lijst, o, duur, gekozenTijden) {
 }
 
 // Bij het tijdvak: Al voorbij, of (onder het tijdlijntje) elk overleg dat erin staat, net als bij Nieuwe afspraak: één
-// lijst op tijd, vet als het overlapt met het tijdvak of er direct op aansluit. Zo weet je ook wat de grijze blokjes
-// ervoor en erna zijn. De kleuren van de begintijden zeggen de rest.
+// lijst op tijd, vet als het overlapt met een tijd die je in dit tijdvak hebt gekozen. Zo weet je ook wat de grijze
+// blokjes ervoor en erna zijn. De kleuren van de begintijden zeggen de rest.
 function mailStatusHtml(u) {
   return u.status === 'voorbij' ? '<span class="mstatus grijs">Al voorbij</span>' : '';
 }
-function mailAfsprakenHtml(u, lijst, o) {
+function mailAfsprakenHtml(u, lijst, o, gekozenT, ms) {
   if (u.status === 'voorbij') return '';
   let items = u.botst;
-  const raakt = new Set(u.botst);
   if (!o.heleDag) {
     const d0 = new Date(o.dag); d0.setHours(0, 0, 0, 0);
     const min = (x) => (x.getTime() - d0.getTime()) / 6e4;
     const ws = Math.max(0, o.van - 60), we = Math.min(24 * 60, o.tot + 60); // het venster van het tijdlijntje
     items = lijst.filter((e) => !e.allDay && !e.free && min(e.end) > ws && min(e.start) < we).sort((x, y) => x.start - y.start);
-    items.filter((e) => min(e.start) <= o.tot && min(e.end) >= o.van).forEach((e) => raakt.add(e));
   }
-  return items.length ? `<ul class="moverlap">${items.map((e) => `<li${raakt.has(e) ? ' class="raakt"' : ''}><span class="num">${hhmm(e.start)} – ${hhmm(e.end)}</span><span>${esc(e.title || 'Een afspraak')}</span></li>`).join('')}</ul>` : '';
+  const raakt = (e) => gekozenT.some((t) => e.start.getTime() < t + ms && e.end.getTime() > t);
+  return items.length ? `<ul class="moverlap">${items.map((e) => `<li${raakt(e) ? ' class="raakt"' : ''}><span class="num">${hhmm(e.start)} – ${hhmm(e.end)}</span><span>${esc(e.title || 'Een afspraak')}</span></li>`).join('')}</ul>` : '';
 }
 
 // Een begintijd om te kiezen: vrij, met overlap (botst) of helemaal bezet (vol)
@@ -167,9 +166,10 @@ function mailChipHtml(x, aan) {
 // Eén tijdvak: de tijden uit de mail, de status, het tijdlijntje en de begintijden
 function mailVakHtml(o, u, lijst, gekozenTijden, duur) {
   const klok = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+  const hier = gekozenTijden.filter((t) => t >= u.van && t < u.tot); // de gekozen tijden in dit tijdvak
   return `<div class="frij kolom mvak"><span class="mkop"><span class="t1 num">${o.heleDag ? 'Hele dag' : `${klok(o.van)} – ${klok(o.tot)}`}</span>${mailStatusHtml(u)}</span>
-          ${tijdlijn(lijst, o, gekozenTijden.filter((t) => t >= u.van && t < u.tot), duur * 6e4)}
-          ${mailAfsprakenHtml(u, lijst, o)}
+          ${tijdlijn(lijst, o, hier, duur * 6e4)}
+          ${mailAfsprakenHtml(u, lijst, o, hier, duur * 6e4)}
           ${u.tijden.length ? `<div class="chips">${u.tijden.map((x) => mailChipHtml(x, gekozenTijden.includes(x.t))).join('')}</div>` : ''}</div>`;
 }
 

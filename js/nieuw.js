@@ -260,13 +260,13 @@ function nieuwVenster(v) {
   return v.blok && !v.eigen ? { dag: v.dag, van: (+v.blok.start - d0) / 6e4, tot: (+v.blok.end - d0) / 6e4, marge: 60 } : { dag: v.dag, van: WORK_START * 60, tot: WORK_END * 60, marge: 0 };
 }
 
-// De afspraken uit de balk als lijst, vet als ze botsen met de gekozen tijd of er direct op aansluiten
+// De afspraken uit de balk als lijst, vet als ze overlappen met de gekozen tijd (aansluiten zie je aan de balk)
 function nieuwAfsprakenHtml(v, lijst) {
   const o = nieuwVenster(v), d0 = startOfDay(v.dag).getTime();
   const ws = d0 + (o.van - o.marge) * 6e4, we = d0 + (o.tot + o.marge) * 6e4;
   const a = v.start, b = v.start != null ? v.start + v.duur * 6e4 : null;
   const items = lijst.filter((e) => !e.allDay && !e.free && e.end.getTime() > ws && e.start.getTime() < we).sort((x, y) => x.start - y.start);
-  const raakt = (e) => a != null && e.start.getTime() <= b && e.end.getTime() >= a;
+  const raakt = (e) => a != null && e.start.getTime() < b && e.end.getTime() > a;
   return items.length
     ? `<ul class="moverlap">${items.map((e) => `<li${raakt(e) ? ' class="raakt"' : ''}><span class="num">${hhmm(e.start)} – ${hhmm(e.end)}</span><span>${esc(e.title || 'Een afspraak')}</span></li>`).join('')}</ul>`
     : '<p class="nleeg">Geen afspraken</p>';

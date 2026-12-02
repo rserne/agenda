@@ -631,15 +631,21 @@ test('mail: tijden naast de agenda, kiezen, antwoord kopiëren en inplannen', as
   assert.equal(await p.locator('#muitslag .mstatus:not(.sub)').count(), 0, 'geen zinnetje als "te kort": de kleuren van de tijden zeggen genoeg');
   assert.deepEqual(await vak(2).locator('.chip.vrij').allInnerTexts(), ['11:00'], 'vrij: groen');  // Altijd waarmee het overlapt, elk overleg op een eigen regel (ook bij te kort)
   const regels = (i, sel = '') => vak(i).locator(`.moverlap li${sel}`).evaluateAll((l) => l.map((x) => x.innerText.replace(/\s+/g, ' ')));
-  const overlap = (i) => regels(i, '.raakt'); // vet: overlapt met het tijdvak of sluit er direct op aan
+  const overlap = (i) => regels(i, '.raakt'); // vet: overlapt met een gekozen tijd in dit tijdvak
   // Net als bij Nieuwe afspraak: elk overleg uit het tijdlijntje op tijd, ook wat de grijze blokjes ervoor en erna zijn
   assert.deepEqual(await regels(1), ['14:00 – 14:30 Overall Sprint Planning', '15:30 – 16:30 Bespreken Flusso']);
   assert.deepEqual(await regels(2), ['10:00 – 10:15 Overall Daily Scrum Development'], 'ook als er niets overlapt');
   assert.equal(await p.locator('#muitslag .mstatus.sub').count(), 0, 'geen kopjes, net als bij Nieuwe afspraak');
-  assert.deepEqual(await overlap(0), ['14:30 – 15:30 Demo Kies op Maat voor SURF']);
-  assert.deepEqual(await overlap(1), ['15:30 – 16:30 Bespreken Flusso']);
-  assert.deepEqual(await overlap(2), []);
-  assert.deepEqual(await overlap(3), ['15:00 – 15:45 1-op-1 Jochem', '16:00 – 17:00 Architectuuroverleg']);
+  assert.equal(await p.locator('#muitslag .moverlap li.raakt').count(), 0, 'nog niets gekozen: niets vet');
+  assert.deepEqual(await regels(3), ['15:00 – 15:45 1-op-1 Jochem', '16:00 – 17:00 Architectuuroverleg']);
+  // Kies je een tijd, dan staat vet wat daarmee overlapt (aansluiten niet: dat zie je aan de balk)
+  await vak(1).locator('.chip', { hasText: '15:00' }).tap(); await wacht(400);
+  assert.deepEqual(await overlap(1), ['15:30 – 16:30 Bespreken Flusso'], '15:00 tot 16:00 overlapt met Flusso');
+  await vak(1).locator('.chip', { hasText: '16:30' }).tap(); await wacht(400);
+  assert.deepEqual(await overlap(1), ['15:30 – 16:30 Bespreken Flusso'], '16:30 sluit alleen aan op Flusso: telt niet extra');
+  await vak(1).locator('.chip', { hasText: '15:00' }).tap(); await wacht(400);
+  assert.deepEqual(await overlap(1), [], 'alleen 16:30 gekozen: die overlapt met niets');
+  await vak(1).locator('.chip', { hasText: '16:30' }).tap(); await wacht(400);
   assert.deepEqual(await vak(1).locator('.chip').allInnerTexts(), ['15:00', '15:30', '16:30'], 'ook tijden die overlappen: bij het begin en einde van een overleg');
   assert.deepEqual(await vak(1).locator('.chip.botst').allInnerTexts(), ['15:00'], 'gedeeltelijk: geel');
   assert.deepEqual(await vak(1).locator('.chip.vol').allInnerTexts(), ['15:30'], 'helemaal bezet: rood');
@@ -1787,6 +1793,20 @@ test('nieuwe afspraak vanuit een vrij blok: ook Andere tijd, net als bij een los
   await paneel.locator('#neigen').fill('07:30'); await wacht(300);
   assert.match(await paneel.locator('#nsamen').innerText(), /07:30/, 'de eigen tijd staat in de samenvatting');
   assert.deepEqual(p.fouten, []);
+});
+
+test('nieuwe afspraak: in de lijst onder de balk is vet wat overlapt met de gekozen tijd, niet wat aansluit', async ({ browser, url }) => {
+  const p = await nieuwePagina(browser, TELEFOON);
+  await p.goto(url); await wacht(600);
+  const vet = await p.evaluate(() => {
+    const d = new Date(2026, 10, 12);
+    const om = (h, m) => { const x = new Date(d); x.setHours(h, m, 0, 0); return x; };
+    const lijst = [['Ervoor', 9, 0, 10, 0], ['Erin', 10, 30, 11, 30], ['Erna', 11, 0, 12, 0]].map(([title, a, b, c, e]) => ({ title, start: om(a, b), end: om(c, e) }));
+    const el = document.createElement('div');
+    el.innerHTML = nieuwAfsprakenHtml({ dag: d, start: om(10, 0).getTime(), duur: 60, blok: null }, lijst);
+    return [...el.querySelectorAll('li.raakt span:last-child')].map((x) => x.textContent);
+  });
+  assert.deepEqual(vet, ['Erin'], '10:00–11:00: Ervoor en Erna sluiten alleen aan');
 });
 
 /* -------------------------------------------------------------- uitvoeren */

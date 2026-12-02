@@ -760,6 +760,18 @@ test('mail: bij een drukke middag het begin en einde van elk overleg als voorste
   assert.deepEqual(uit, ['13:00 rood', '13:30 rood', '14:00 rood', '14:30 geel', '15:00 geel', '15:30 geel']);
 });
 
+test('mail: een begintijd die doorloopt na het tijdvak telt ook het overleg daarna mee', async ({ browser, url }) => {
+  const p = await nieuwePagina(browser, TELEFOON);
+  await p.goto(url); await wacht(600);
+  const uit = await p.evaluate(() => {
+    const d = new Date(2026, 10, 12);
+    const om = (h, m) => { const x = new Date(d); x.setHours(h, m, 0, 0); return x; };
+    const lijst = [['Scrum', 10, 0, 10, 15], ['Later', 11, 0, 11, 30]].map(([title, a, b, c, e]) => ({ title, start: om(a, b), end: om(c, e) }));
+    return toetsVak(lijst, { dag: d, van: 9 * 60, tot: 10 * 60 + 30 }, 60).tijden.map((x) => `${hhmm(new Date(x.t))}${x.vol ? ' rood' : x.botst.length ? ` geel (${x.botst.map((e) => e.title).join(', ')})` : ''}`);
+  });
+  assert.deepEqual(uit, ['09:00', '10:00 geel (Scrum)', '10:15 geel (Later)'], '10:15 tot 11:15 overlapt met het overleg van 11:00');
+});
+
 test('mail: in een vrij tijdvak ook de halve uren als begintijd', async ({ browser, url }) => {
   const p = await nieuwePagina(browser, TELEFOON);
   await p.goto(url); await wacht(600);

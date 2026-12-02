@@ -14,7 +14,7 @@ function toetsVak(lijst, o, duur) {
   const b = new Date(o.dag); b.setHours(0, o.tot, 0, 0);
   const n = nu().getTime();
   const tot = b.getTime();
-  if (tot <= n) return { status: 'voorbij', vrij: [], tijden: [], botst: [] };
+  if (tot <= n) return { status: 'voorbij', vrij: [], tijden: [], botst: [], rond: [] };
   const van = Math.max(a.getTime(), Math.ceil(n / 9e5) * 9e5);
   const botst = lijst.filter((e) => !e.allDay && !e.free && e.start.getTime() < tot && e.end.getTime() > van);
   const vrij = [];
@@ -30,8 +30,10 @@ function toetsVak(lijst, o, duur) {
   const grenzen = tot - van <= ms ? [van] // 'om 10:30': alleen dat moment
     : [van, ...botst.flatMap((e) => [e.start.getTime(), e.end.getTime()])].filter((t) => t >= van && t < tot);
   const alle = [...new Set([...vrijeTijden, ...grenzen])].sort((x, y) => x - y);
-  const tijden = alle.map((t) => metOverlap(t, ms, vrij, botst));
-  return { status: vrijeTijden.length ? 'vrij' : vrij.length ? 'kort' : 'bezet', vrij, tijden, botst, heel: !botst.length && van === a.getTime(), van, tot };
+  // Overlap van een begintijd: met elk overleg in de tijd die je kiest, ook als die doorloopt na het tijdvak
+  const rond = lijst.filter((e) => !e.allDay && !e.free && e.start.getTime() < tot + ms && e.end.getTime() > van);
+  const tijden = alle.map((t) => metOverlap(t, ms, vrij, rond));
+  return { status: vrijeTijden.length ? 'vrij' : vrij.length ? 'kort' : 'bezet', vrij, tijden, botst, rond, heel: !botst.length && van === a.getTime(), van, tot };
 }
 // Een begintijd met wat erin zit: het vrije blok (als hij past), de afspraken die overlappen, en of hij helemaal bezet is
 function metOverlap(t, ms, vrij, botst) {
@@ -129,7 +131,7 @@ function mailFormHtml() {
 function mailVak(lijst, o, duur, gekozenTijden) {
   const u = toetsVak(lijst, o, duur), ms = duur * 6e4;
   for (const t of gekozenTijden) {
-    if (t >= u.van && t + ms <= Math.max(u.tot, u.van + ms) && !u.tijden.some((x) => x.t === t)) u.tijden.push(metOverlap(t, ms, u.vrij, u.botst));
+    if (t >= u.van && t + ms <= Math.max(u.tot, u.van + ms) && !u.tijden.some((x) => x.t === t)) u.tijden.push(metOverlap(t, ms, u.vrij, u.rond));
   }
   u.tijden.sort((x, y) => x.t - y.t);
   return u;

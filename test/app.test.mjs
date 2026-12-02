@@ -630,12 +630,12 @@ test('mail: tijden naast de agenda, kiezen, antwoord kopiëren en inplannen', as
   const vak = (i) => p.locator('#muitslag .mvak').nth(i);
   assert.equal(await p.locator('#muitslag .mstatus:not(.sub)').count(), 0, 'geen zinnetje als "te kort": de kleuren van de tijden zeggen genoeg');
   assert.deepEqual(await vak(2).locator('.chip.vrij').allInnerTexts(), ['11:00'], 'vrij: groen');  // Altijd waarmee het overlapt, elk overleg op een eigen regel (ook bij te kort)
-  const regels = (i, soort) => vak(i).locator(`.moverlap[data-soort="${soort}"] li`).evaluateAll((l) => l.map((x) => x.innerText.replace(/\s+/g, ' ')));
-  const overlap = (i) => regels(i, 'overlap');
-  // Wat de grijze blokjes naast het tijdvak zijn: Ervoor en Erna (in het uur ervoor en erna), op volgorde van de balk
-  assert.deepEqual(await regels(1, 'ervoor'), ['14:00 – 14:30 Overall Sprint Planning']);
-  assert.deepEqual(await vak(1).locator('.mstatus.sub').allInnerTexts(), ['Ervoor', 'Overlap met']);
-  assert.deepEqual(await regels(2, 'ervoor'), ['10:00 – 10:15 Overall Daily Scrum Development'], 'ook als er niets overlapt');
+  const regels = (i, sel = '') => vak(i).locator(`.moverlap li${sel}`).evaluateAll((l) => l.map((x) => x.innerText.replace(/\s+/g, ' ')));
+  const overlap = (i) => regels(i, '.raakt'); // vet: overlapt met het tijdvak of sluit er direct op aan
+  // Net als bij Nieuwe afspraak: elk overleg uit het tijdlijntje op tijd, ook wat de grijze blokjes ervoor en erna zijn
+  assert.deepEqual(await regels(1), ['14:00 – 14:30 Overall Sprint Planning', '15:30 – 16:30 Bespreken Flusso']);
+  assert.deepEqual(await regels(2), ['10:00 – 10:15 Overall Daily Scrum Development'], 'ook als er niets overlapt');
+  assert.equal(await p.locator('#muitslag .mstatus.sub').count(), 0, 'geen kopjes, net als bij Nieuwe afspraak');
   assert.deepEqual(await overlap(0), ['14:30 – 15:30 Demo Kies op Maat voor SURF']);
   assert.deepEqual(await overlap(1), ['15:30 – 16:30 Bespreken Flusso']);
   assert.deepEqual(await overlap(2), []);

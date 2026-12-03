@@ -163,6 +163,27 @@ Hoe het werkt: de app gebruikt de koppeling met `/notities` erachter. Dat werkt 
 
 De ruimtes gaan op dezelfde momenten mee, via `/ruimtes`, als één lijst in een eigen tabel (`lijsten`) die de Worker zelf aanmaakt. De laatste wijziging wint. Staan er nog geen ruimtes in de Worker, dan stuurt het eerste toestel met ruimtes zijn lijst; ruimtes van vóór het synchroniseren wijken voor een lijst die er al staat. Een Worker die `/ruimtes` nog niet kent, slaat de app over; de notities gaan gewoon door. De contacten en de Google-sleutel blijven op het toestel.
 
+### MCP-server voor Claude
+
+`cloudflare/mcp/worker.js` is een eigen Worker (`agenda-mcp`) waarmee Claude je agenda, notities, actiepunten en ruimtes kan lezen, ook op je iPhone en als je pc uit staat. Hij leest dezelfde Outlook-agenda en dezelfde database als de Worker van de app, en schrijft niets: niet in Outlook en niet in je notities. De app merkt er niets van; zet je hem uit, dan werkt de app gewoon door. Je verjaardagen en contacten kan hij niet zien: die staan alleen op je toestellen.
+
+Tools: **afspraken** (per dag, of zoeken in titel en locatie), **vrije_tijd** (zoals Vrij in de app: werkdagen van 8 tot 18 uur, geen vrije feestdagen, Beschikbaar telt niet als bezet), **notities** (zoeken, op label), **notitie** (de hele tekst), **actiepunten** (per groep, zoals Te doen) en **ruimtes**. Datums en tijden zijn Nederlandse tijd.
+
+**Beveiliging.** Cloudflare Access staat voor de Worker, met Managed OAuth. Koppel je hem in Claude, dan vraagt Claude je in te loggen; alleen wie aan je Access-regel voldoet (jouw e-mailadres), komt erin. Er staat geen geheim in de link. Access stuurt bij elk verzoek een ondertekend bewijs mee; de Worker controleert dat zelf ook (teamdomein, AUD-tag, verlooptijd) en geeft niets zonder. Claude maakt verbinding vanuit de cloud van Anthropic, niet vanaf je toestel. Je e-mailadres staat alleen in de regel in Cloudflare, nooit in deze repository.
+
+Eenmalig, in het dashboard van Cloudflare:
+
+1. **Workers & Pages**, **Create**, **Import a repository**, kies deze repository. Naam `agenda-mcp`. Bij **Build**, **Deploy command**: `npx wrangler deploy --config cloudflare/mcp/wrangler.jsonc`. Kies **Deploy**.
+2. Bij de nieuwe Worker: **Settings**, **Variables and Secrets**, **Add**, type *Secret*: `ICS_URL` (dezelfde ICS-link als bij de Worker van de app). En **Bindings**, **Add**, **D1 database**: variabele `DB`, database `agenda-notities`. Of zet de database in `cloudflare/mcp/wrangler.jsonc` (zie de opmerking daar), anders haalt een nieuwe deploy hem weg.
+3. **Settings**, **Domains & Routes**: bij workers.dev **Enable Cloudflare Access**, daarna **Manage Cloudflare Access**. Zet in de regel (policy) alleen je eigen e-mailadres. Inloggen gaat dan met een code per mail (One-time PIN).
+4. In die Access-applicatie: **Advanced settings**, zet **Managed OAuth** aan. Zet bij **Allowed redirect URIs** `https://claude.ai/api/mcp/auth_callback` en `https://claude.com/api/mcp/auth_callback`. Een **Grant session duration** van twee weken is genoeg; daarna log je opnieuw in.
+5. Kopieer in de Access-applicatie de **Application Audience (AUD) Tag**, en bij **Zero Trust**, **Settings** je teamdomein. Zet ze bij de Worker als `ACCESS_AUD` en `TEAM_DOMEIN` (`https://<team>.cloudflareaccess.com`). Zonder die twee geeft de Worker niets.
+6. In Claude: **Instellingen**, **Connectors**, **Add custom connector**, URL `https://agenda-mcp.<account>.workers.dev/mcp`. Kies **Connect** en log in met de code uit je mail. Daarna kun je hem ook op je iPhone gebruiken.
+
+Toegang intrekken: zet de connector in Claude uit, of verwijder de regel in Access; dan werkt hij binnen een kwartier niet meer.
+
+Het protocol is Streamable HTTP zonder sessie: Claude stuurt JSON-RPC met POST naar `/mcp`, elk antwoord is gewoon JSON. De Worker gebruikt dezelfde code als de app om de agenda uit te rollen (`js/ical.js`), dus herhalingen en verplaatste keren kloppen. De feestdagen staan er apart in; een test controleert dat ze gelijk zijn aan die van de app.
+
 ### 4. Op je iPhone en iPad
 
 Open de app in Safari, tik op Delen, Zet op beginscherm. Geef daarna onder Instellingen, Cloudflare je koppeling op, en eventueel je contacten en ruimtes.
@@ -198,6 +219,7 @@ Open de app in Safari, tik op Delen, Zet op beginscherm. Geef daarna onder Inste
 | `voorbeeld.js` | Verzonnen voorbeeldafspraken. |
 | `sw.js` | De service worker: de app werkt ook zonder verbinding. |
 | `cloudflare/worker.js`, `wrangler.jsonc` | De Cloudflare Worker: de agenda doorgeven en de notities bewaren. |
+| `cloudflare/mcp/worker.js`, `cloudflare/mcp/wrangler.jsonc` | De MCP-server voor Claude: agenda, notities en actiepunten lezen (zie MCP-server voor Claude). |
 
 De bestanden in `js/` zijn gewone scripts (geen modules) en laden in een vaste volgorde, die in `index.html` staat. Ze delen dezelfde variabelen, dus een functie in `detail.js` kan `render()` uit `weergave.js` aanroepen.
 
@@ -220,7 +242,7 @@ npm run meting -- na basis        # opnieuw meten in na/ en vergelijken met basi
 python3 -m http.server 8080       # en open http://localhost:8080/
 ```
 
-`npm test` start de app met een vaste klok (woensdag 4 november 2026, 9:00) en de voorbeeldgegevens. De tests controleren onder meer het opstarten, wisselen van filter, doortrekken naar de volgende week en de volgende zeven dagen, het detailscherm, de weekkiezer, een nieuwe afspraak, het inladen van een .ics-bestand (met en zonder Web Worker), de agenda-link, de contacten, ruimtes en plaatsen (Google nagebootst), Instellingen, tijden uit een mail, notities, het synchroniseren (met de echte Worker-code op een nagebootste D1-database, `test/d1.mjs`), het zoeken in de agenda en de desktop. Zet je een deel van een naam erachter, dan draaien alleen die tests, bijvoorbeeld `npm test -- desktop`.
+`npm test` start de app met een vaste klok (woensdag 4 november 2026, 9:00) en de voorbeeldgegevens. De tests controleren onder meer het opstarten, wisselen van filter, doortrekken naar de volgende week en de volgende zeven dagen, het detailscherm, de weekkiezer, een nieuwe afspraak, het inladen van een .ics-bestand (met en zonder Web Worker), de agenda-link, de contacten, ruimtes en plaatsen (Google nagebootst), Instellingen, tijden uit een mail, notities, het synchroniseren (met de echte Worker-code op een nagebootste D1-database, `test/d1.mjs`), het zoeken in de agenda, de desktop en de MCP-server (Access, de tools, dezelfde feestdagen als de app). Zet je een deel van een naam erachter, dan draaien alleen die tests, bijvoorbeeld `npm test -- desktop`.
 
 `npm run schermen` maakt 76 schermafbeeldingen: telefoon, telefoon met .ics, iPad liggend en staand, en Mac, elk in licht en donker. Maak voor een grote wijziging eerst een basis en vergelijk daarna; zo zie je meteen of er iets verschuift.
 

@@ -8,6 +8,7 @@ import { maakOmzetter } from '../js/ical.js';
 import { startServer, laadPlaywright, nieuwePagina, wacht, TELEFOON, IPAD, MAC, MAP } from './hulp.mjs';
 import worker from '../cloudflare/worker.js';
 import { nepD1 } from './d1.mjs';
+import mcpWorker, * as mcp from '../cloudflare/mcp/worker.js';
 
 const ICS = path.join(MAP, 'test', 'voorbeeld.ics');
 const LINK = 'https://agenda.voorbeeld.workers.dev/?sleutel=test';
@@ -1807,6 +1808,106 @@ test('nieuwe afspraak: in de lijst onder de balk is vet wat overlapt met de geko
     return [...el.querySelectorAll('li.raakt span:last-child')].map((x) => x.textContent);
   });
   assert.deepEqual(vet, ['Erin'], '10:00–11:00: Ervoor en Erna sluiten alleen aan');
+});
+
+/* -------------------------------------------------------------- MCP-server voor Claude (cloudflare/mcp/worker.js) */
+
+// Een ondertekend bewijs zoals Cloudflare Access het meestuurt, met een eigen testsleutel
+async function nepAccess({ aud = 'test-aud', iss = 'https://team.cloudflareaccess.com', exp = Date.now() / 1000 + 600 } = {}) {
+  const paar = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', paar.publicKey)), kid: 'k1' };
+  const b64 = (x) => Buffer.from(typeof x === 'string' ? x : new Uint8Array(x)).toString('base64url');
+  const kop = b64(JSON.stringify({ alg: 'RS256', kid: 'k1' })), inhoud = b64(JSON.stringify({ aud: [aud], iss, exp, email: 'iemand@voorbeeld.nl' }));
+  const handtekening = b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', paar.privateKey, new TextEncoder().encode(`${kop}.${inhoud}`)));
+  return { jwt: `${kop}.${inhoud}.${handtekening}`, haalSleutels: async () => [jwk] };
+}
+const MCP_ENV = { TEAM_DOMEIN: 'https://team.cloudflareaccess.com', ACCESS_AUD: 'test-aud', ICS_URL: 'https://outlook.voorbeeld/agenda.ics' };
+const mcpRoep = async (method, params, env = MCP_ENV, id = 1) => mcp.behandel({ jsonrpc: '2.0', id, method, params }, env);
+const toolUit = async (name, args, env) => { const r = await mcpRoep('tools/call', { name, arguments: args }, env); assert.ok(!r.result.isError, r.result.content[0].text); return r.result.structuredContent; };
+
+test('MCP: alleen met een geldig bewijs van Cloudflare Access', async () => {
+  const goed = await nepAccess();
+  const verzoek = (jwt) => new Request('https://agenda-mcp.voorbeeld.workers.dev/mcp', { method: 'POST', headers: jwt ? { 'Cf-Access-Jwt-Assertion': jwt } : {} });
+  assert.equal(await mcp.controleerAccess(verzoek(goed.jwt), MCP_ENV, goed), null, 'geldig');
+  assert.equal(await mcp.controleerAccess(verzoek(null), MCP_ENV, goed), 'Geen toegang', 'zonder bewijs');
+  const andereApp = await nepAccess({ aud: 'andere-app' });
+  assert.equal(await mcp.controleerAccess(verzoek(andereApp.jwt), MCP_ENV, andereApp), 'Geen toegang', 'voor een andere applicatie');
+  const verlopen = await nepAccess({ exp: Date.now() / 1000 - 10 });
+  assert.equal(await mcp.controleerAccess(verzoek(verlopen.jwt), MCP_ENV, verlopen), 'Geen toegang', 'verlopen');
+  const vervalst = await nepAccess();
+  assert.equal(await mcp.controleerAccess(verzoek(vervalst.jwt), MCP_ENV, goed), 'Geen toegang', 'ondertekend met een andere sleutel');
+  assert.match(await mcp.controleerAccess(verzoek(goed.jwt), {}, goed), /mist TEAM_DOMEIN/, 'zonder instellingen geeft hij niets');
+  // De Worker zelf: zonder bewijs niets, en alleen op /mcp
+  assert.equal((await mcpWorker.fetch(verzoek(null), MCP_ENV)).status, 403);
+  assert.equal((await mcpWorker.fetch(new Request('https://agenda-mcp.voorbeeld.workers.dev/'), MCP_ENV)).status, 404);
+});
+
+test('MCP: kennismaken, de lijst met tools (alleen lezen) en meldingen zonder antwoord', async () => {
+  const init = await mcpRoep('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+  assert.equal(init.result.protocolVersion, '2025-06-18');
+  assert.deepEqual(init.result.capabilities, { tools: {} });
+  assert.equal((await mcpRoep('initialize', { protocolVersion: '1999-01-01' })).result.protocolVersion, '2025-11-25', 'onbekende versie: de nieuwste die hij kent');
+  const { tools } = (await mcpRoep('tools/list', {})).result;
+  assert.deepEqual(tools.map((t) => t.name), ['afspraken', 'vrije_tijd', 'notities', 'notitie', 'actiepunten', 'ruimtes']);
+  assert.ok(tools.every((t) => t.annotations.readOnlyHint && t.inputSchema.type === 'object' && !('run' in t)), 'alleen lezen');
+  assert.equal(await mcp.behandel({ jsonrpc: '2.0', method: 'notifications/initialized' }, MCP_ENV), null);
+  assert.equal((await mcpRoep('bestaat/niet', {})).error.code, -32601);
+  assert.equal((await mcpRoep('tools/call', { name: 'schrijf', arguments: {} })).error.code, -32602);
+});
+
+test('MCP: afspraken per dag in Nederlandse tijd, zoeken, en vrije tijd zoals Vrij in de app', async () => {
+  const echt = globalThis.fetch;
+  globalThis.fetch = async () => new Response(fs.readFileSync(ICS, 'utf8'));
+  try {
+    const { dagen } = await toolUit('afspraken', { van: '2026-11-09' });
+    assert.equal(dagen.length, 1);
+    assert.equal(dagen[0].dag, 'maandag');
+    assert.deepEqual(dagen[0].afspraken[0], { titel: 'Weekstart', start: '09:30', eind: '09:45', locatie: 'Coupé', herhaalt: true }, 'Outlook-tijdzone naar Nederlandse tijd');
+    const zoek = await toolUit('afspraken', { zoek: 'coupé', van: '2026-11-02', tot: '2026-11-15' });
+    assert.ok(zoek.gevonden >= 2 && zoek.afspraken.every((a) => a.locatie.includes('Coupé') && /^2026-11-/.test(a.datum)), 'zoeken ook op locatie');
+    const fout = await mcpRoep('tools/call', { name: 'afspraken', arguments: { van: '2026-01-01', tot: '2026-12-31' } });
+    assert.ok(fout.result.isError && /62 dagen/.test(fout.result.content[0].text), 'een te lange periode');
+  } finally { globalThis.fetch = echt; }
+  // Vrije tijd: werktijd 08:00–18:00, Beschikbaar telt niet, geen vrije feestdag, geen weekend
+  const om = (d, u, m = 0) => mcp.vanLokaal(2030, 6, d, u, m);
+  const lijst = [{ s: om(3, 9), t: om(3, 10) }, { s: om(3, 12), t: om(3, 15), free: true }, { s: om(3, 17, 45), t: om(3, 19) }];
+  assert.deepEqual(mcp.vrijeBlokken(lijst, { j: 2030, m: 6, d: 3 }).map((b) => `${b.start}-${b.eind}`), ['08:00-09:00', '10:00-17:45']);
+  assert.deepEqual(mcp.vrijeBlokken([], { j: 2030, m: 5, d: 5 }), [], 'Bevrijdingsdag in een lustrumjaar');
+  assert.deepEqual(mcp.vrijeBlokken([], { j: 2030, m: 6, d: 1 }), [], 'zaterdag');
+});
+
+test('MCP: dezelfde feestdagen als de app', async ({ browser, url }) => {
+  const p = await nieuwePagina(browser, TELEFOON);
+  await p.goto(url); await wacht(500);
+  const jaren = [2024, 2025, 2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033, 2034, 2035];
+  const app = await p.evaluate((jaren) => jaren.flatMap((j) => { const uit = []; for (let d = new Date(j, 0, 1); d.getFullYear() === j; d.setDate(d.getDate() + 1)) { const f = feestdag(d); if (f) uit.push(`${j}-${d.getMonth() + 1}-${d.getDate()} ${f.naam} ${f.vrij}`); } return uit; }), jaren);
+  const eigen = jaren.flatMap((j) => { const uit = []; for (let t = Date.UTC(j, 0, 1); new Date(t).getUTCFullYear() === j; t += 864e5) { const d = { j, m: new Date(t).getUTCMonth() + 1, d: new Date(t).getUTCDate() }; const f = mcp.feestdag(d); if (f) uit.push(`${j}-${d.m}-${d.d} ${f.naam} ${f.vrij}`); } return uit; });
+  assert.deepEqual(eigen, app);
+});
+
+test('MCP: notities, één notitie, actiepunten per groep en ruimtes, uit dezelfde database als de app', async () => {
+  const env = { SLEUTEL: 'test', DB: nepD1() };
+  const vandaag = new Date(); const dag = (n) => { const d = new Date(vandaag); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const notities = [
+    { id: 'n1', tekst: 'Verslag\nAfspraken over de pilot', labels: ['pilot'], afspraak: { id: 'x', titel: 'Overleg pilot', start: Date.now() - 864e5, end: Date.now() - 864e5 + 36e5 }, punten: [{ id: 'a', tekst: 'Offerte sturen', klaar: false, deadline: dag(-1) }, { id: 'b', tekst: 'Zaal regelen', klaar: true, deadline: null }], gemaakt: 1, gewijzigd: Date.now() },
+    { id: 'n2', tekst: '', labels: [], afspraak: null, punten: [{ id: 'c', tekst: 'Planning delen', klaar: false, deadline: null }], gemaakt: 1, gewijzigd: Date.now() - 1000 },
+    { id: 'n3', tekst: 'Weg', labels: [], afspraak: null, punten: [], gemaakt: 1, gewijzigd: Date.now(), weg: true },
+  ];
+  await worker.fetch(new Request(`${LINK.replace('/?', '/notities?')}`, { method: 'POST', body: JSON.stringify({ notities }) }), env);
+  await worker.fetch(new Request(`${LINK.replace('/?', '/ruimtes?')}`, { method: 'POST', body: JSON.stringify({ ruimtes: [{ naam: 'Zaal Voorbeeld', email: 'zaal@voorbeeld.nl' }], gewijzigd: 1 }) }), env);
+  const lijst = await toolUit('notities', {}, env);
+  assert.deepEqual(lijst.notities.map((n) => n.titel), ['Planning delen', 'Overleg pilot'], 'verwijderde niet; de nieuwste eerst');
+  assert.deepEqual((await toolUit('notities', { label: '#pilot' }, env)).notities.map((n) => n.id), ['n1']);
+  assert.deepEqual((await toolUit('notities', { zoek: 'OFFERTE' }, env)).notities.map((n) => n.id), ['n1'], 'ook in de actiepunten');
+  const een = await toolUit('notitie', { id: 'n1' }, env);
+  assert.equal(een.afspraak.titel, 'Overleg pilot');
+  assert.deepEqual(een.actiepunten.map((p) => p.tekst), ['Offerte sturen', 'Zaal regelen']);
+  const ap = await toolUit('actiepunten', {}, env);
+  assert.equal(ap.open, 2);
+  assert.deepEqual(ap.groepen.map((g) => `${g.groep}: ${g.actiepunten.map((p) => `${p.tekst} (${p.notitie})`).join(', ')}`), ['Te laat: Offerte sturen (Overleg pilot)', 'Zonder deadline: Planning delen (Planning delen)']);
+  assert.deepEqual((await toolUit('ruimtes', {}, env)).ruimtes, [{ naam: 'Zaal Voorbeeld', email: 'zaal@voorbeeld.nl' }]);
+  // Een lege database: geen fout, gewoon niets
+  assert.deepEqual((await toolUit('notities', {}, { DB: nepD1() })).notities, []);
 });
 
 /* -------------------------------------------------------------- uitvoeren */

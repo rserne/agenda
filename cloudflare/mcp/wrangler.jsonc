@@ -1,0 +1,15 @@
+// MCP-server voor Claude (zie cloudflare/mcp/worker.js en README.md, 'MCP-server voor Claude').
+// Een eigen Worker naast die van de app. Plaatsen via GitHub: in Cloudflare bij Build het Deploy command
+//   npx wrangler deploy --config cloudflare/mcp/wrangler.jsonc
+// ICS_URL, TEAM_DOMEIN en ACCESS_AUD staan bij de Worker in Cloudflare (Settings, Variables and Secrets), niet hier.
+{
+  "name": "agenda-mcp",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "preview_urls": false, // geen extra adressen naast workers.dev, zodat Access alles afschermt
+  "keep_vars": true
+  // Database: dezelfde als bij de Worker van de app. Koppel hem in Cloudflare (Settings, Bindings, D1 database,
+  // variabele DB), of zet hem hier, met het id uit het dashboard:
+  //   "d1_databases": [{ "binding": "DB", "database_name": "agenda-notities", "database_id": "<id>" }]
+}

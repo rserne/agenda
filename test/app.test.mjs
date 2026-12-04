@@ -1848,9 +1848,9 @@ test('MCP: kennismaken, de lijst met tools en meldingen zonder antwoord', async 
   assert.deepEqual(init.result.capabilities, { tools: {} });
   assert.equal((await mcpRoep('initialize', { protocolVersion: '1999-01-01' })).result.protocolVersion, '2025-11-25', 'onbekende versie: de nieuwste die hij kent');
   const { tools } = (await mcpRoep('tools/list', {})).result;
-  assert.deepEqual(tools.map((t) => t.name), ['afspraken', 'vrije_tijd', 'notities', 'notitie', 'actiepunten', 'ruimtes', 'notitie_maken', 'actiepunt_toevoegen', 'labels_wijzigen']);
+  assert.deepEqual(tools.map((t) => t.name), ['afspraken', 'vrije_tijd', 'notities', 'notitie', 'actiepunten', 'ruimtes', 'notitie_maken', 'actiepunt_toevoegen', 'labels_wijzigen', 'actiepunt_afvinken']);
   assert.ok(tools.every((t) => t.inputSchema.type === 'object' && !('run' in t)));
-  assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), ['notitie_maken', 'actiepunt_toevoegen', 'labels_wijzigen'], 'alleen deze schrijven, en niets in de agenda');
+  assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), ['notitie_maken', 'actiepunt_toevoegen', 'labels_wijzigen', 'actiepunt_afvinken'], 'alleen deze schrijven, en niets in de agenda');
   assert.ok(tools.every((t) => t.annotations.destructiveHint === false), 'niets verwijderen');
   assert.equal(await mcp.behandel({ jsonrpc: '2.0', method: 'notifications/initialized' }, MCP_ENV), null);
   assert.equal((await mcpRoep('bestaat/niet', {})).error.code, -32601);
@@ -1936,6 +1936,18 @@ test('MCP: notities, actiepunten en labels toevoegen; de app haalt ze op bij het
   // Labels toevoegen en weghalen
   const { notitie } = await toolUit('labels_wijzigen', { notitie_id: 'n1', toevoegen: ['klant'], verwijderen: ['#pilot-project'] }, env);
   assert.deepEqual(notitie.labels, ['#klant']);
+  // Afvinken: op id, of op tekst als die bij één punt past; en weer open zetten
+  await toolUit('actiepunt_toevoegen', { notitie_id: 'n1', tekst: 'Offerte nabellen' }, env);
+  const punten = (await toolUit('notitie', { id: 'n1' }, env)).actiepunten;
+  assert.ok(punten.every((p) => p.id), 'actiepunten hebben een id');
+  const af = await toolUit('actiepunt_afvinken', { notitie_id: 'n1', actiepunt_id: punten[0].id }, env);
+  assert.deepEqual([af.actiepunt.tekst, af.actiepunt.klaar], ['Offerte sturen', true]);
+  assert.equal((await haal()).find((n) => n.id === 'n1').punten[0].klaar, true, 'de app ziet het afgevinkt');
+  assert.ok((await toolUit('actiepunten', {}, env)).groepen.every((g) => g.actiepunten.every((p) => p.tekst !== 'Offerte sturen')), 'niet meer bij de open punten');
+  assert.match((await mcpRoep('tools/call', { name: 'actiepunt_afvinken', arguments: { notitie_id: 'n1', tekst: 'offerte' } }, env)).result.content[0].text, /past bij 2/, 'een tekst die bij twee punten past: liever niets');
+  assert.equal((await toolUit('actiepunt_afvinken', { notitie_id: 'n1', tekst: 'nabellen' }, env)).actiepunt.klaar, true);
+  assert.equal((await toolUit('actiepunt_afvinken', { notitie_id: 'n1', actiepunt_id: punten[0].id, klaar: false }, env)).actiepunt.klaar, false, 'weer open');
+  assert.ok((await toolUit('actiepunt_afvinken', { notitie_id: 'n1', actiepunt_id: punten[0].id, klaar: false }, env)).ongewijzigd, 'al open: niets bewaren');
   // Fouten: een verkeerde deadline, een onbekende notitie, niets om te bewaren
   const fout = async (name, args) => { const r = await mcpRoep('tools/call', { name, arguments: args }, env); return r.result.isError ? r.result.content[0].text : null; };
   assert.match(await fout('actiepunt_toevoegen', { tekst: 'X', deadline: 'morgen' }), /jjjj-mm-dd/);

@@ -3,7 +3,7 @@
 // Een eigen Worker, los van cloudflare/worker.js; je zet hem uit zonder dat de app iets mist. Hij leest dezelfde
 // Outlook-agenda (ICS_URL) en dezelfde database (DB) als de Worker van de app. In Outlook schrijft hij nooit. Wat hij aan
 // notities toevoegt of wijzigt, zet hij in de database zoals de app dat doet (met een nieuwe versie), zodat de app het bij
-// het volgende synchroniseren ophaalt. Per notitie wint de laatste wijziging, net als tussen je toestellen.
+// het volgende synchroniseren ophaalt. Per notitie wint de laatste wijziging, net als tussen je toestellen. Verwijderen kan hij niet.
 //
 // Beveiliging: Cloudflare Access staat ervoor, met Managed OAuth. Claude vraagt bij het koppelen om in te loggen; alleen
 // wie aan je Access-regel voldoet, komt erin. Access stuurt bij elk verzoek een ondertekend bewijs mee
@@ -232,7 +232,7 @@ async function toolNotitie(args, env) {
     id: n.id, titel: titelVan(n), moment: momentTekst(momentVan(n)),
     ...(n.afspraak ? { afspraak: { titel: n.afspraak.titel, start: momentTekst(n.afspraak.start), ...(n.afspraak.end ? { eind: klok(n.afspraak.end) } : {}) } } : {}),
     labels: labelsVan(n), tekst: String(n.tekst || ''),
-    actiepunten: puntenVan(n).map((p) => ({ tekst: p.tekst.trim(), klaar: !!p.klaar, ...(p.deadline ? { deadline: p.deadline } : {}) })),
+    actiepunten: puntenVan(n).map((p) => ({ id: p.id, tekst: p.tekst.trim(), klaar: !!p.klaar, ...(p.deadline ? { deadline: p.deadline } : {}) })),
   };
 }
 // Open actiepunten per groep, zoals Te doen in de app
@@ -248,7 +248,7 @@ async function toolActiepunten(args, env) {
   for (const n of await alleNotities(env)) {
     for (const p of puntenVan(n)) {
       if (p.klaar && !args.ook_afgevinkt) continue;
-      items.push({ groep: p.klaar ? 'Afgevinkt' : groepVan(p.deadline), tekst: p.tekst.trim(), ...(p.deadline ? { deadline: p.deadline } : {}), notitie: titelVan(n), notitie_id: n.id });
+      items.push({ groep: p.klaar ? 'Afgevinkt' : groepVan(p.deadline), id: p.id, tekst: p.tekst.trim(), ...(p.deadline ? { deadline: p.deadline } : {}), notitie: titelVan(n), notitie_id: n.id });
     }
   }
   items.sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
@@ -307,7 +307,8 @@ async function notitieMetId(env, id) {
   if (!n) throw new Error('Geen notitie met dat id');
   return { n, lijst };
 }
-const kortUit = (n) => ({ id: n.id, titel: titelVan(n), labels: labelsVan(n), actiepunten: puntenVan(n).map((p) => ({ tekst: p.tekst, klaar: !!p.klaar, ...(p.deadline ? { deadline: p.deadline } : {}) })) });
+const puntUit = (p) => ({ id: p.id, tekst: String(p.tekst).trim(), klaar: !!p.klaar, ...(p.deadline ? { deadline: p.deadline } : {}) });
+const kortUit = (n) => ({ id: n.id, titel: titelVan(n), labels: labelsVan(n), actiepunten: puntenVan(n).map(puntUit) });
 
 async function toolNotitieMaken(args, env) {
   if (!env.DB) throw new Error('De Worker heeft geen database (DB)');
@@ -345,6 +346,27 @@ async function toolLabelsWijzigen(args, env) {
   n.labels = [...huidig, ...erbij];
   await bewaarNotitie(env, n);
   return { notitie: kortUit(n) };
+}
+
+// Afvinken (of weer open zetten), zoals het rondje in de app. Het punt op id, of op tekst als die maar bij één punt past.
+async function toolActiepuntAfvinken(args, env) {
+  if (!env.DB) throw new Error('De Worker heeft geen database (DB)');
+  const { n } = await notitieMetId(env, args.notitie_id);
+  const lijst = Array.isArray(n.punten) ? n.punten : [];
+  let p = args.actiepunt_id ? lijst.find((x) => x && x.id === String(args.actiepunt_id)) : null;
+  if (!p && args.tekst) {
+    const zoek = gewoon(String(args.tekst).trim());
+    const passend = lijst.filter((x) => x && String(x.tekst || '').trim() && gewoon(x.tekst).includes(zoek));
+    const precies = passend.filter((x) => gewoon(String(x.tekst).trim()) === zoek);
+    if (precies.length === 1 || passend.length === 1) p = precies.length === 1 ? precies[0] : passend[0];
+    else if (passend.length > 1) throw new Error(`Die tekst past bij ${passend.length} actiepunten; geef het actiepunt_id`);
+  }
+  if (!p) throw new Error('Geen actiepunt gevonden in die notitie');
+  const klaar = args.klaar !== false;
+  if (!!p.klaar === klaar) return { ongewijzigd: true, actiepunt: puntUit(p), notitie: kortUit(n) };
+  n.punten = lijst.map((x) => (x === p ? { ...x, klaar } : x));
+  await bewaarNotitie(env, n);
+  return { actiepunt: puntUit({ ...p, klaar }), notitie: kortUit(n) };
 }
 
 // ---------------------------------------------------------------- de tools
@@ -408,6 +430,12 @@ export const TOOLS = [
     inputSchema: { type: 'object', properties: { notitie_id: { type: 'string' }, toevoegen: labels, verwijderen: labels }, required: ['notitie_id'] },
     annotations: schrijven, run: toolLabelsWijzigen,
   },
+  {
+    name: 'actiepunt_afvinken', title: 'Actiepunt afvinken',
+    description: 'Een actiepunt afvinken, zoals het rondje in de app, of met klaar: false weer open zetten. Geef de notitie_id en het actiepunt_id (uit actiepunten of notitie), of de tekst van het punt als die maar bij één punt in de notitie past.',
+    inputSchema: { type: 'object', properties: { notitie_id: { type: 'string' }, actiepunt_id: { type: 'string' }, tekst: { type: 'string', description: 'Als er geen actiepunt_id is: (een deel van) de tekst' }, klaar: { type: 'boolean', description: 'Standaard true; false zet het punt weer open' } }, required: ['notitie_id'] },
+    annotations: { ...schrijven, idempotentHint: true }, run: toolActiepuntAfvinken,
+  },
 ];
 
 // ---------------------------------------------------------------- JSON-RPC
@@ -423,7 +451,7 @@ export async function behandel(bericht, env) {
       protocolVersion: PROTOCOLLEN.includes(gevraagd) ? gevraagd : PROTOCOLLEN[0],
       capabilities: { tools: {} },
       serverInfo: { name: NAAM, title: 'Agenda', version: VERSIE },
-      instructions: 'De agenda, notities en actiepunten van de gebruiker, uit zijn agenda-app. De agenda is alleen lezen. Notities, actiepunten en labels kun je toevoegen; ze verschijnen in de app bij het volgende synchroniseren. Datums als jjjj-mm-dd, tijden in Nederlandse tijd. Afspraken op beschikbaar tellen niet als bezet.',
+      instructions: 'De agenda, notities en actiepunten van de gebruiker, uit zijn agenda-app. De agenda is alleen lezen. Notities, actiepunten en labels kun je toevoegen, en actiepunten afvinken; dat verschijnt in de app bij het volgende synchroniseren. Datums als jjjj-mm-dd, tijden in Nederlandse tijd. Afspraken op beschikbaar tellen niet als bezet.',
     });
   }
   if (method === 'ping') return rpc(id, {});

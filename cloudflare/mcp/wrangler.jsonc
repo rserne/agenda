@@ -8,8 +8,9 @@
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
   "preview_urls": false, // geen extra adressen naast workers.dev, zodat Access alles afschermt
-  "keep_vars": true
-  // Database: dezelfde als bij de Worker van de app. Koppel hem in Cloudflare (Settings, Bindings, D1 database,
-  // variabele DB), of zet hem hier, met het id uit het dashboard:
-  //   "d1_databases": [{ "binding": "DB", "database_name": "agenda-notities", "database_id": "<id>" }]
+  "keep_vars": true,
+  // Database: dezelfde als bij de Worker van de app. Hij staat hier en niet alleen in het dashboard: elke push naar
+  // GitHub plaatst deze Worker opnieuw, en een koppeling die alleen in het dashboard staat, haalt dat weg. Het id is
+  // geen geheim; zonder inlog bij het Cloudflare-account kan niemand er iets mee.
+  "d1_databases": [{ "binding": "DB", "database_name": "agenda-notities", "database_id": "ce2503dc-ab33-42ef-8db5-f896add87249" }]
 }

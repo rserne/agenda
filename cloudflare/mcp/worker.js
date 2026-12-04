@@ -1,6 +1,9 @@
-// Cloudflare Worker: MCP-server voor de agenda, zodat Claude je agenda, notities en actiepunten kan lezen
-// Een eigen Worker, los van cloudflare/worker.js: de app merkt er niets van, en je zet hem uit zonder dat de app iets
-// mist. Hij leest dezelfde Outlook-agenda (ICS_URL) en dezelfde database (DB) als de Worker van de app, en schrijft niets.
+// Cloudflare Worker: MCP-server voor de agenda, zodat Claude je agenda, notities en actiepunten kan lezen, en notities,
+// actiepunten en labels kan toevoegen
+// Een eigen Worker, los van cloudflare/worker.js; je zet hem uit zonder dat de app iets mist. Hij leest dezelfde
+// Outlook-agenda (ICS_URL) en dezelfde database (DB) als de Worker van de app. In Outlook schrijft hij nooit. Wat hij aan
+// notities toevoegt of wijzigt, zet hij in de database zoals de app dat doet (met een nieuwe versie), zodat de app het bij
+// het volgende synchroniseren ophaalt. Per notitie wint de laatste wijziging, net als tussen je toestellen.
 //
 // Beveiliging: Cloudflare Access staat ervoor, met Managed OAuth. Claude vraagt bij het koppelen om in te loggen; alleen
 // wie aan je Access-regel voldoet, komt erin. Access stuurt bij elk verzoek een ondertekend bewijs mee
@@ -263,9 +266,93 @@ async function toolRuimtes(args, env) {
   }
 }
 
+// ---------------------------------------------------------------- notities, actiepunten en labels toevoegen
+// Labels zijn tags zoals in de app (js/notities.js): één woord in kleine letters, spaties worden streepjes, zonder hekje.
+// Een label dat al bestaat (ook met andere hoofdletters of accenten) houdt zijn bestaande schrijfwijze.
+const tagVan = (l) => String(l).replace(/[#,]/g, ' ').trim().toLowerCase().replace(/\s+/g, '-');
+function labelsNaar(invoer, bestaande) {
+  const uit = [];
+  for (const l of Array.isArray(invoer) ? invoer : []) {
+    const t = tagVan(l);
+    if (!t) continue;
+    const zelfde = bestaande.find((x) => gewoon(tagVan(x)) === gewoon(t));
+    const label = zelfde ? tagVan(zelfde) : t;
+    if (!uit.some((x) => gewoon(x) === gewoon(label))) uit.push(label);
+  }
+  return uit;
+}
+const alleLabels = (lijst) => lijst.flatMap((n) => (Array.isArray(n.labels) ? n.labels : []));
+function puntVan(p) {
+  const tekst = String((p && p.tekst) || '').trim();
+  if (!tekst) throw new Error('Een actiepunt heeft tekst nodig');
+  if (p.deadline != null && p.deadline !== '' && !leesDatum(p.deadline)) throw new Error('Geef een deadline als jjjj-mm-dd');
+  return { id: crypto.randomUUID(), tekst, klaar: false, deadline: p.deadline ? String(p.deadline) : null };
+}
+// Bewaren zoals de Worker van de app: een nieuwe versie, zodat de app hem bij het volgende synchroniseren ophaalt
+async function bewaarNotitie(env, n) {
+  n.gewijzigd = Math.max(Date.now(), (n.gewijzigd || 0) + 1);
+  await env.DB.batch([
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS notities (id TEXT PRIMARY KEY, gewijzigd INTEGER NOT NULL, versie INTEGER NOT NULL, data TEXT NOT NULL)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS notities_versie ON notities (versie)'),
+  ]);
+  await env.DB.prepare(`INSERT INTO notities (id, gewijzigd, versie, data)
+    VALUES (?1, ?2, (SELECT COALESCE(MAX(versie), 0) + 1 FROM notities), ?3)
+    ON CONFLICT(id) DO UPDATE SET gewijzigd = excluded.gewijzigd, versie = excluded.versie, data = excluded.data
+    WHERE excluded.gewijzigd > notities.gewijzigd`).bind(n.id, n.gewijzigd, JSON.stringify(n)).run();
+  return n;
+}
+async function notitieMetId(env, id) {
+  const lijst = await alleNotities(env);
+  const n = lijst.find((x) => x.id === String(id || ''));
+  if (!n) throw new Error('Geen notitie met dat id');
+  return { n, lijst };
+}
+const kortUit = (n) => ({ id: n.id, titel: titelVan(n), labels: labelsVan(n), actiepunten: puntenVan(n).map((p) => ({ tekst: p.tekst, klaar: !!p.klaar, ...(p.deadline ? { deadline: p.deadline } : {}) })) });
+
+async function toolNotitieMaken(args, env) {
+  if (!env.DB) throw new Error('De Worker heeft geen database (DB)');
+  const tekst = String(args.tekst || '').replace(/\r\n?/g, '\n').trim();
+  const punten = (Array.isArray(args.actiepunten) ? args.actiepunten : []).map(puntVan);
+  if (!tekst && !punten.length) throw new Error('Een notitie heeft tekst of een actiepunt nodig');
+  const lijst = await alleNotities(env);
+  const nu = Date.now();
+  const n = { id: crypto.randomUUID(), tekst, labels: labelsNaar(args.labels, alleLabels(lijst)), punten, afspraak: null, gemaakt: nu, gewijzigd: nu, weg: false };
+  await bewaarNotitie(env, n);
+  return { gemaakt: kortUit(n) };
+}
+// Een actiepunt in een notitie, of zonder notitie_id een los actiepunt (in de app: een notitie met alleen dat punt)
+async function toolActiepuntToevoegen(args, env) {
+  if (!env.DB) throw new Error('De Worker heeft geen database (DB)');
+  const p = puntVan(args);
+  if (!args.notitie_id) {
+    const nu = Date.now();
+    const n = { id: crypto.randomUUID(), tekst: '', labels: [], punten: [p], afspraak: null, gemaakt: nu, gewijzigd: nu, weg: false };
+    await bewaarNotitie(env, n);
+    return { toegevoegd: { tekst: p.tekst, ...(p.deadline ? { deadline: p.deadline } : {}) }, notitie: kortUit(n) };
+  }
+  const { n } = await notitieMetId(env, args.notitie_id);
+  n.punten = [...(Array.isArray(n.punten) ? n.punten : []), p];
+  await bewaarNotitie(env, n);
+  return { toegevoegd: { tekst: p.tekst, ...(p.deadline ? { deadline: p.deadline } : {}) }, notitie: kortUit(n) };
+}
+async function toolLabelsWijzigen(args, env) {
+  if (!env.DB) throw new Error('De Worker heeft geen database (DB)');
+  const { n, lijst } = await notitieMetId(env, args.notitie_id);
+  const weg = new Set(labelsNaar(args.verwijderen, []).map(gewoon));
+  const huidig = (Array.isArray(n.labels) ? n.labels : []).filter((l) => !weg.has(gewoon(tagVan(l))));
+  const erbij = labelsNaar(args.toevoegen, alleLabels(lijst)).filter((l) => !huidig.some((x) => gewoon(tagVan(x)) === gewoon(l)));
+  if (!erbij.length && huidig.length === (n.labels || []).length) return { ongewijzigd: true, notitie: kortUit(n) };
+  n.labels = [...huidig, ...erbij];
+  await bewaarNotitie(env, n);
+  return { notitie: kortUit(n) };
+}
+
 // ---------------------------------------------------------------- de tools
 const datum = { type: 'string', description: 'Datum als jjjj-mm-dd (Nederlandse tijd)', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
 const lezen = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const schrijven = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+const punt = { type: 'object', properties: { tekst: { type: 'string' }, deadline: { ...datum, description: 'Deadline als jjjj-mm-dd (optioneel)' } }, required: ['tekst'] };
+const labels = { type: 'array', items: { type: 'string' }, description: 'Labels (tags), met of zonder #; een bestaand label houdt zijn schrijfwijze' };
 export const TOOLS = [
   {
     name: 'afspraken', title: 'Afspraken',
@@ -303,6 +390,24 @@ export const TOOLS = [
     inputSchema: { type: 'object', properties: {} },
     annotations: lezen, run: toolRuimtes,
   },
+  {
+    name: 'notitie_maken', title: 'Notitie maken',
+    description: 'Een nieuwe losse notitie in de app, met tekst (de eerste regel is de titel), eventueel labels en actiepunten met een deadline. Hij verschijnt op je toestellen bij het volgende synchroniseren.',
+    inputSchema: { type: 'object', properties: { tekst: { type: 'string', description: 'De tekst; de eerste regel is de titel' }, labels, actiepunten: { type: 'array', items: punt } }, required: ['tekst'] },
+    annotations: schrijven, run: toolNotitieMaken,
+  },
+  {
+    name: 'actiepunt_toevoegen', title: 'Actiepunt toevoegen',
+    description: 'Een actiepunt toevoegen aan een bestaande notitie (met notitie_id uit notities), of zonder notitie_id als los actiepunt. Eventueel met een deadline.',
+    inputSchema: { type: 'object', properties: { tekst: { type: 'string' }, deadline: { ...datum, description: 'Deadline als jjjj-mm-dd (optioneel)' }, notitie_id: { type: 'string', description: 'De notitie waar het punt in komt; leeg voor een los actiepunt' } }, required: ['tekst'] },
+    annotations: schrijven, run: toolActiepuntToevoegen,
+  },
+  {
+    name: 'labels_wijzigen', title: 'Labels wijzigen',
+    description: 'Labels (tags) van een notitie toevoegen of weghalen.',
+    inputSchema: { type: 'object', properties: { notitie_id: { type: 'string' }, toevoegen: labels, verwijderen: labels }, required: ['notitie_id'] },
+    annotations: schrijven, run: toolLabelsWijzigen,
+  },
 ];
 
 // ---------------------------------------------------------------- JSON-RPC
@@ -318,7 +423,7 @@ export async function behandel(bericht, env) {
       protocolVersion: PROTOCOLLEN.includes(gevraagd) ? gevraagd : PROTOCOLLEN[0],
       capabilities: { tools: {} },
       serverInfo: { name: NAAM, title: 'Agenda', version: VERSIE },
-      instructions: 'De agenda, notities en actiepunten van de gebruiker, uit zijn agenda-app. Alleen lezen. Datums als jjjj-mm-dd, tijden in Nederlandse tijd. Afspraken op beschikbaar tellen niet als bezet.',
+      instructions: 'De agenda, notities en actiepunten van de gebruiker, uit zijn agenda-app. De agenda is alleen lezen. Notities, actiepunten en labels kun je toevoegen; ze verschijnen in de app bij het volgende synchroniseren. Datums als jjjj-mm-dd, tijden in Nederlandse tijd. Afspraken op beschikbaar tellen niet als bezet.',
     });
   }
   if (method === 'ping') return rpc(id, {});

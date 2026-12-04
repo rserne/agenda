@@ -1842,14 +1842,16 @@ test('MCP: alleen met een geldig bewijs van Cloudflare Access', async () => {
   assert.equal((await mcpWorker.fetch(new Request('https://agenda-mcp.voorbeeld.workers.dev/'), MCP_ENV)).status, 404);
 });
 
-test('MCP: kennismaken, de lijst met tools (alleen lezen) en meldingen zonder antwoord', async () => {
+test('MCP: kennismaken, de lijst met tools en meldingen zonder antwoord', async () => {
   const init = await mcpRoep('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
   assert.equal(init.result.protocolVersion, '2025-06-18');
   assert.deepEqual(init.result.capabilities, { tools: {} });
   assert.equal((await mcpRoep('initialize', { protocolVersion: '1999-01-01' })).result.protocolVersion, '2025-11-25', 'onbekende versie: de nieuwste die hij kent');
   const { tools } = (await mcpRoep('tools/list', {})).result;
-  assert.deepEqual(tools.map((t) => t.name), ['afspraken', 'vrije_tijd', 'notities', 'notitie', 'actiepunten', 'ruimtes']);
-  assert.ok(tools.every((t) => t.annotations.readOnlyHint && t.inputSchema.type === 'object' && !('run' in t)), 'alleen lezen');
+  assert.deepEqual(tools.map((t) => t.name), ['afspraken', 'vrije_tijd', 'notities', 'notitie', 'actiepunten', 'ruimtes', 'notitie_maken', 'actiepunt_toevoegen', 'labels_wijzigen']);
+  assert.ok(tools.every((t) => t.inputSchema.type === 'object' && !('run' in t)));
+  assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), ['notitie_maken', 'actiepunt_toevoegen', 'labels_wijzigen'], 'alleen deze schrijven, en niets in de agenda');
+  assert.ok(tools.every((t) => t.annotations.destructiveHint === false), 'niets verwijderen');
   assert.equal(await mcp.behandel({ jsonrpc: '2.0', method: 'notifications/initialized' }, MCP_ENV), null);
   assert.equal((await mcpRoep('bestaat/niet', {})).error.code, -32601);
   assert.equal((await mcpRoep('tools/call', { name: 'schrijf', arguments: {} })).error.code, -32602);
@@ -1908,6 +1910,38 @@ test('MCP: notities, één notitie, actiepunten per groep en ruimtes, uit dezelf
   assert.deepEqual((await toolUit('ruimtes', {}, env)).ruimtes, [{ naam: 'Zaal Voorbeeld', email: 'zaal@voorbeeld.nl' }]);
   // Een lege database: geen fout, gewoon niets
   assert.deepEqual((await toolUit('notities', {}, { DB: nepD1() })).notities, []);
+});
+
+test('MCP: notities, actiepunten en labels toevoegen; de app haalt ze op bij het synchroniseren', async () => {
+  const env = { SLEUTEL: 'test', DB: nepD1() };
+  const bestaand = { id: 'n1', tekst: 'Overleg pilot', labels: ['Pilot-Project'], afspraak: null, punten: [], gemaakt: 1, gewijzigd: 1000 };
+  await worker.fetch(new Request(`${LINK.replace('/?', '/notities?')}`, { method: 'POST', body: JSON.stringify({ notities: [bestaand] }) }), env);
+  const haal = async () => (await (await worker.fetch(new Request(`${LINK.replace('/?', '/notities?')}&sinds=0`), env)).json()).notities;
+  // Een notitie met tekst, labels (een bestaand label houdt zijn schrijfwijze) en een actiepunt
+  const { gemaakt } = await toolUit('notitie_maken', { tekst: 'Idee\nMeer uitleg', labels: ['#pilot-project', 'Nieuw Label', 'nieuw-label'], actiepunten: [{ tekst: 'Uitzoeken', deadline: '2026-12-10' }] }, env);
+  assert.equal(gemaakt.titel, 'Idee');
+  assert.deepEqual(gemaakt.labels, ['#pilot-project', '#nieuw-label'], 'tags zoals in de app, zonder dubbele');
+  const opgehaald = (await haal()).find((n) => n.id === gemaakt.id);
+  assert.ok(opgehaald && opgehaald.tekst === 'Idee\nMeer uitleg' && opgehaald.punten[0].deadline === '2026-12-10' && opgehaald.weg === false, 'de app ziet de nieuwe notitie');
+  assert.deepEqual(opgehaald.labels, ['pilot-project', 'nieuw-label']);
+  // Een actiepunt in een bestaande notitie, en een los actiepunt
+  await toolUit('actiepunt_toevoegen', { notitie_id: 'n1', tekst: 'Offerte sturen' }, env);
+  const los = await toolUit('actiepunt_toevoegen', { tekst: 'Zaal regelen', deadline: '2026-12-11' }, env);
+  assert.equal(los.notitie.titel, 'Zaal regelen', 'een los actiepunt heet naar zichzelf, zoals in de app');
+  const na = await haal();
+  const n1 = na.find((n) => n.id === 'n1');
+  assert.deepEqual(n1.punten.map((p) => [p.tekst, p.klaar, p.deadline]), [['Offerte sturen', false, null]]);
+  assert.ok(n1.gewijzigd > 1000, 'een nieuwere wijziging, zodat hij wint');
+  assert.equal(na.find((n) => n.id === los.notitie.id).tekst, '');
+  // Labels toevoegen en weghalen
+  const { notitie } = await toolUit('labels_wijzigen', { notitie_id: 'n1', toevoegen: ['klant'], verwijderen: ['#pilot-project'] }, env);
+  assert.deepEqual(notitie.labels, ['#klant']);
+  // Fouten: een verkeerde deadline, een onbekende notitie, niets om te bewaren
+  const fout = async (name, args) => { const r = await mcpRoep('tools/call', { name, arguments: args }, env); return r.result.isError ? r.result.content[0].text : null; };
+  assert.match(await fout('actiepunt_toevoegen', { tekst: 'X', deadline: 'morgen' }), /jjjj-mm-dd/);
+  assert.match(await fout('actiepunt_toevoegen', { tekst: 'X', notitie_id: 'bestaat-niet' }), /Geen notitie/);
+  assert.match(await fout('notitie_maken', { tekst: '  ' }), /tekst of een actiepunt/);
+  assert.equal((await haal()).length, 3, 'bij een fout bewaart hij niets');
 });
 
 /* -------------------------------------------------------------- uitvoeren */

@@ -523,7 +523,7 @@ button.vbpunten:active { background: var(--fill); }
 }
 .dagcel span { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .dagcel.weekend span { color: var(--weekendText, var(--secondary)); }
-.dagcel.anders:not(.gevuld) span, .dagcel.voorbij span { color: var(--secondary); font-weight: 400; } /* geen doorzichtigheid meer: die drukte het contrast ver onder de norm */
+.dagcel.anders:not(.gevuld) span, .dagcel.voorbij:not(.gevuld) span { color: var(--secondary); font-weight: 400; } /* geen doorzichtigheid meer: die drukte het contrast ver onder de norm */
 /* Vandaag: het hele vakje in de accentkleur, in dezelfde vorm als de andere dagen (geen rondje in een gekleurd vakje) */
 .dagcel.vandaag, .dagcel.vandaag.gevuld, :root .dagcel.gevuld.vandaag { background: var(--accent); }
 .dagcel.vandaag span { color: var(--onAccent); font-weight: 700; }

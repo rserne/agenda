@@ -1810,6 +1810,15 @@ test('nieuwe afspraak: in de lijst onder de balk is vet wat overlapt met de geko
   assert.deepEqual(vet, ['Erin'], '10:00–11:00: Ervoor en Erna sluiten alleen aan');
 });
 
+test('heatmap: ook de afgelopen weken hebben hun kleur', async ({ browser, url }) => {
+  const p = await nieuwePagina(browser, MAC);
+  await p.goto(url); await wacht(1000);
+  const cellen = await p.evaluate(() => [...document.querySelectorAll('.weekrij .dagcel.voorbij:not(.weekend)')].map((c) => c.classList.contains('gevuld')));
+  assert.ok(cellen.length > 0, 'er zijn dagen die al voorbij zijn');
+  assert.ok(cellen.some(Boolean), 'een voorbije werkdag met afspraken heeft een kleur');
+  assert.deepEqual(p.fouten, []);
+});
+
 /* -------------------------------------------------------------- MCP-server voor Claude (cloudflare/mcp/worker.js) */
 
 // Een ondertekend bewijs zoals Cloudflare Access het meestuurt, met een eigen testsleutel

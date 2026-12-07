@@ -30,9 +30,9 @@ function maandRasterHtml(maand, gekozen, soort = 'paneel') {
       const weekend = i >= 5;
       const anders = d.getMonth() !== maand.getMonth();
       const voorbij = d < t;
-      // Dagen die al voorbij zijn: alleen het cijfer, gedempt. Hoe druk een dag was, doet er niet meer toe.
-      // Dagen van de volgende maand die al in beeld zijn, krijgen wel hun kleur.
-      const h = weekend || voorbij ? 0 : uren[d.getTime()] || 0;
+      // Ook dagen die al voorbij zijn, krijgen hun kleur: zo zie je hoe druk de afgelopen weken waren. Zonder
+      // afspraken staat alleen het cijfer, gedempt. Dagen van de volgende maand die al in beeld zijn, krijgen ook hun kleur.
+      const h = weekend ? 0 : uren[d.getTime()] || 0;
       const klasse = ['dagcel', weekend ? 'weekend' : '', anders ? 'anders' : '', voorbij ? 'voorbij' : '', sameDay(d, t) ? 'vandaag' : '', niveau(h), h ? 'gevuld' : ''].join(' ');
       cellen += `<span class="cel"><span class="${klasse}" style="--a:${tint(h).toFixed(3)}"><span>${d.getDate()}</span></span></span>`;
     }

@@ -1819,6 +1819,20 @@ test('heatmap: ook de afgelopen weken hebben hun kleur', async ({ browser, url }
   assert.deepEqual(p.fouten, []);
 });
 
+test('lettertype: op Windows en Android Inter uit de app zelf, op Apple het systeemlettertype', async ({ browser, url }) => {
+  const p = await nieuwePagina(browser, MAC);
+  await p.goto(url); await wacht(600);
+  const r = await p.evaluate(async () => {
+    const stapel = getComputedStyle(document.body).fontFamily.split(',').map((x) => x.trim().replace(/["']/g, ''));
+    const f = await document.fonts.load("600 15px 'Inter App'");
+    return { stapel, geladen: f.length === 1 && f[0].status === 'loaded' };
+  });
+  assert.deepEqual(r.stapel.slice(0, 5), ['-apple-system', 'BlinkMacSystemFont', 'SF Pro Text', 'Inter App', 'Segoe UI'], 'Apple eerst, dan Inter, dan Segoe UI');
+  assert.ok(r.geladen, 'het lettertype staat in de app en laadt');
+  assert.match(fs.readFileSync(path.join(MAP, 'sw.js'), 'utf8'), /\.\/vendor\/inter\/inter-latin-opsz-normal\.woff2/, 'ook offline');
+  assert.deepEqual(p.fouten, []);
+});
+
 /* -------------------------------------------------------------- MCP-server voor Claude (cloudflare/mcp/worker.js) */
 
 // Een ondertekend bewijs zoals Cloudflare Access het meestuurt, met een eigen testsleutel

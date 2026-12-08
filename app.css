@@ -173,12 +173,22 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* Op Windows en Android Inter in plaats van Segoe UI of Roboto: dat lijkt het meest op het systeemlettertype van Apple
+   (SF Pro), ook in de grote titels (optische grootte). Op de iPhone, iPad en Mac blijft het systeemlettertype; daar wordt
+   dit bestand niet eens geladen. Open Font License, zie vendor/inter/LICENSE.txt */
+@font-face {
+  font-family: 'Inter App';
+  src: url('vendor/inter/inter-latin-opsz-normal.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   margin: 0;
   background: var(--bg);
   color: var(--label);
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter App', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   font-size: 15px;
   line-height: 1.33;
   -webkit-font-smoothing: antialiased;

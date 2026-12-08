@@ -193,6 +193,7 @@ Open de app in Safari, tik op Delen, Zet op beginscherm. Geef daarna onder Inste
 | Bestand | Inhoud |
 |---|---|
 | `index.html`, `app.css` | De pagina en de opmaak. Bovenin `app.css` staat een inhoudsopgave. |
+| `vendor/inter/` | Het lettertype Inter (Open Font License), voor Windows en Android. Op de iPhone, iPad en Mac blijft het systeemlettertype van Apple (SF Pro). |
 | `app.js` | Instellingen, hulpjes en iconen. Hier staat ook `APP_VERSIE`. |
 | `js/gegevens.js` | Waar de afspraken vandaan komen: voorbeeld, .ics-bestand, agenda-link, IndexedDB. |
 | `js/contacten.js` | Contacten inlezen (NK2Edit, csv, vCard), bewaren en zoeken. |

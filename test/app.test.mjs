@@ -187,7 +187,7 @@ test('telefoon: nieuwe afspraak opent de Outlook-app met tijd, deelnemers en not
   const knop = p.locator('#noutlook');
   assert.equal((await knop.innerText()).trim(), 'Afmaken in Outlook');
   const href = await knop.getAttribute('href');
-  assert.match(href, /^ms-outlook:\/\/events\/new\?.*start=\d{4}-\d\d-\d\dT\d\d:\d\d:00&end=/);
+  assert.match(href, /^ms-outlook:\/\/events\/new\?.*start=\d{4}-\d\d-\d\dT\d\d:\d\d:00Z&end=\d{4}-\d\d-\d\dT\d\d:\d\d:00Z/, 'in UTC, met Z');
   assert.match(href, /attendees=een%40voorbeeld\.nl,twee%40voorbeeld\.nl/);
   assert.match(href, /description=Eerste%20regel%0ATweede%20regel/);
   assert.equal(await knop.getAttribute('target'), null);
@@ -807,7 +807,7 @@ test('mail: een tijd die overlapt kiezen; het antwoord noemt geen reden, inplann
   assert.equal(await p.locator('#minplannen').isVisible(), true, 'met één tijd: inplannen');
   await p.locator('#minplannen').tap(); await wacht(1200);
   assert.match(await p.locator('.paneel.nieuw #nsamen').innerText(), /^Woensdag 11 november, 15:00 – 16:00\nOverlap met Bespreken Flusso/);
-  assert.match(await p.locator('#noutlook').getAttribute('href'), /start=2026-11-11T15:00:00/);
+  assert.match(await p.locator('#noutlook').getAttribute('href'), /start=2026-11-11T14:00:00Z&end=2026-11-11T15:00:00Z/, '15:00 Nederlandse tijd is 14:00 UTC in de winter');
   assert.deepEqual(p.fouten, []);
 });
 

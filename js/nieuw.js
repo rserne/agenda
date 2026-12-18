@@ -66,14 +66,16 @@ function outlookOpenAttr(e) {
   return IOS ? `href="ms-outlook://events?date=${ymd(e.start)}"` : `href="${OUTLOOK_URL}" target="_blank" rel="noopener"`;
 }
 
-const lokaleTijd = (t) => { const d = new Date(t); return `${ymd(d)}T${hhmm(d)}:00`; };
+// De Outlook-app op iOS leest een tijd zonder tijdzone als wereldtijd (UTC): 06:40 werd in de winter 07:40. Daarom in
+// UTC, met Z erachter, zodat Outlook niets hoeft te raden.
+const utcTijd = (t) => new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z');
 
 function outlookNieuwLink(v) {
   if (IOS) {
-    // Precies de vorm die op de iPhone werkte: tijden en de komma tussen adressen niet gecodeerd.
+    // De vorm die op de iPhone werkt: tijden in UTC met Z, en de komma tussen adressen niet gecodeerd.
     const enc = encodeURIComponent;
     const q = [
-      ['title', v.titel && enc(v.titel)], ['start', lokaleTijd(v.start)], ['end', lokaleTijd(v.start + v.duur * 6e4)],
+      ['title', v.titel && enc(v.titel)], ['start', utcTijd(v.start)], ['end', utcTijd(v.start + v.duur * 6e4)],
       ['location', v.locatie && enc(v.locatie)], ['attendees', alleAdressen(v).map(enc).join(',')], ['description', v.notitie && enc(v.notitie)],
     ].filter(([, w]) => w).map(([k, w]) => `${k}=${w}`).join('&');
     return `ms-outlook://events/new?${q}`;

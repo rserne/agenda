@@ -1564,7 +1564,7 @@ test('feestdagen: vandaag gaat voor op de feestdagkleur, het label blijft; vaste
   assert.deepEqual(p.fouten, []);
 });
 
-test('kop, telefoon: omlaag scrollen klapt de kop in, terug omhoog klapt hem uit; de inhoud verspringt niet', async ({ browser, url }) => {
+test('kop, telefoon: omlaag scrollen maakt de datums kleiner, de schakelaar blijft staan; de inhoud verspringt niet', async ({ browser, url }) => {
   const p = await nieuwePagina(browser, { ...TELEFOON, viewport: { width: 390, height: 844 } });
   await p.goto(url); await wacht(1000);
   const stand = () => p.evaluate(() => {
@@ -1581,9 +1581,9 @@ test('kop, telefoon: omlaag scrollen klapt de kop in, terug omhoog klapt hem uit
   const voor = s;
   await scroll(120);
   s = await stand();
-  assert.ok(s.klein && !s.schakelaar, `omlaag: ingeklapt (${JSON.stringify(s)})`);
+  assert.ok(s.klein && s.schakelaar, `omlaag: kleinere datums, de schakelaar blijft (${JSON.stringify(s)})`);
   assert.equal(s.datum, '20px');
-  assert.ok(voor.kop - s.kop >= 60, `de kop wordt ${voor.kop - s.kop}px lager`);
+  assert.equal(voor.kop - s.kop, 8, 'de kop wordt alleen zoveel lager als de datums kleiner worden');
   assert.equal(s.kaart, voor.kaart, 'de inhoud blijft op zijn plek in de pagina');
   assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--kopH').trim()), `${s.kop}px`, 'de dagkoppen plakken onder de lage kop');
   // Een klein stukje omhoog doet nog niets, een groter stuk klapt de kop uit

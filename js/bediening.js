@@ -10,7 +10,7 @@
 // Telefoon, Week en Vooruitblik: onderaan de lijst verder omhoog trekken en loslaten gaat naar de volgende week,
 // of naar de volgende zeven dagen, net als de pijl › (het omgekeerde van 'trek om te verversen'). De lijst schuift mee met weerstand; onderin verschijnt een pijl
 // met tekst, en zodra je ver genoeg bent, kleurt de pijl blauw en staat er dat je kunt loslaten.
-// Telefoon: scroll je omlaag, dan schuift de schakelaar weg en worden de datums kleiner, zoals in de apps van Apple.
+// Telefoon: scroll je omlaag, dan worden de datums kleiner, zoals in de apps van Apple. De schakelaar blijft staan.
 // Een stukje terug omhoog of bovenaan klapt de kop weer uit. Een marge onder de kop vult het verschil op, zodat de
 // inhoud niet verspringt. Zelf naar een dag springen (vandaag, wisselen van filter) laat de kop zoals hij is.
 const KOP_IN = 30, KOP_UIT = 10;

@@ -238,16 +238,13 @@ body.agendatab:not(.desktop) .titel { color: var(--accent); font-size: 15px; fon
 body.agendatab:not(.desktop) .titelknop .icoon { width: 15px; height: 15px; margin-top: 1px; }
 body.agendatab:not(.desktop) .datumregel { display: block; width: 100%; margin-top: 0; text-align: left; color: var(--label); font-size: 28px; font-weight: 700; line-height: 34px; letter-spacing: -0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Telefoon, Week en Vooruitblik: bij het scrollen klapt de kop in (bediening.js). De schakelaar schuift weg en de datums
-   worden kleiner; de marge onder de kop is precies zo groot als wat er verdwijnt, zodat de inhoud blijft staan */
+/* Telefoon, Week en Vooruitblik: bij het scrollen worden de datums in de kop kleiner (bediening.js). De schakelaar blijft
+   staan, zodat je ook halverwege de week kunt wisselen. De marge onder de kop is precies zo groot als wat de datums
+   kleiner worden, zodat de inhoud blijft staan */
 @media (max-width: 767px) {
   body.agendatab:not(.desktop) .kop { transition: margin-bottom .25s ease; }
-  body.agendatab:not(.desktop) .kop .kolom { transition: gap .25s ease; }
-  body.agendatab:not(.desktop):not(.zoekt) .balkregel { max-height: var(--barH); transition: max-height .25s ease, opacity .2s ease, visibility 0s; }
   body.agendatab:not(.desktop) .datumregel { transition: font-size .25s ease, line-height .25s ease; }
-  body.kopklein.agendatab:not(.desktop):not(.zoekt) .kop { margin-bottom: calc(var(--barH) + 14px + 8px); }
-  body.kopklein.agendatab:not(.desktop):not(.zoekt) .kop .kolom { gap: 0; }
-  body.kopklein.agendatab:not(.desktop):not(.zoekt) .balkregel { max-height: 0; opacity: 0; overflow: hidden; visibility: hidden; transition: max-height .25s ease, opacity .2s ease, visibility 0s .25s; }
+  body.kopklein.agendatab:not(.desktop):not(.zoekt) .kop { margin-bottom: 8px; }
   body.kopklein.agendatab:not(.desktop):not(.zoekt) .datumregel { font-size: 20px; line-height: 26px; letter-spacing: -0.2px; }
   body.kopdirect .kop, body.kopdirect .kop * { transition: none !important; }
 }
